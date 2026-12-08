@@ -221,3 +221,42 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------------------
+# Hotel Cancellation Risk Manager project rules
+# ---------------------------------------------------------------------------
+
+# Dataset files (download separately from Kaggle; never commit)
+data/
+*.csv
+
+# Python environments
+venv/
+.venv/
+
+# Secrets
+.env
+secrets.toml
+
+# Generated model files
+*.pkl
+*.joblib
+# The final compact model is committed so the dashboard works out of the box.
+!models/hotel_cancellation_pipeline.joblib
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Jupyter temporary files
+.ipynb_checkpoints/
+
+# IDE files
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
