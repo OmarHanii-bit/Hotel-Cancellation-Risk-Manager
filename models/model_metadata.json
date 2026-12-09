@@ -1,0 +1,590 @@
+{
+  "project": "Hotel Cancellation Risk Manager",
+  "repository": "https://github.com/OmarHanii-bit/Hotel-Cancellation-Risk-Manager",
+  "trained_at_utc": "2026-12-08T16:09:41.628704+00:00",
+  "dataset": {
+    "name": "Hotel Booking Demand",
+    "source": "https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand",
+    "license": "CC BY 4.0",
+    "sha256": "7c2ae42a7353905ea136e5c2287f17c92c5435826598bfbb8491c6f0c7b1fc06",
+    "rows_raw": 119390,
+    "rows_clean": 118563,
+    "duplicate_rows": 31994,
+    "rows_removed": 827,
+    "canceled_share": 0.3725867260443815
+  },
+  "target": {
+    "name": "is_canceled",
+    "positive_label": "Canceled",
+    "negative_label": "Not canceled"
+  },
+  "split": {
+    "method": "StratifiedGroupKFold (60/20/20, group-aware)",
+    "train_rows": 71136,
+    "validation_rows": 23712,
+    "test_rows": 23715,
+    "train_canceled_share": 0.37259615384615385,
+    "validation_canceled_share": 0.3725539811066127,
+    "test_canceled_share": 0.3725911870124394
+  },
+  "preprocessing": {
+    "numeric_features": [
+      "lead_time",
+      "stays_in_weekend_nights",
+      "stays_in_week_nights",
+      "adults",
+      "children",
+      "babies",
+      "previous_cancellations",
+      "previous_bookings_not_canceled",
+      "adr",
+      "required_car_parking_spaces",
+      "total_of_special_requests",
+      "total_guests",
+      "total_nights"
+    ],
+    "binary_features": [
+      "is_repeated_guest",
+      "is_family",
+      "has_agent",
+      "has_company"
+    ],
+    "categorical_features": [
+      "hotel",
+      "arrival_date_month",
+      "meal",
+      "country",
+      "market_segment",
+      "distribution_channel",
+      "reserved_room_type",
+      "deposit_type",
+      "customer_type"
+    ],
+    "encoded_features": 97,
+    "numeric_imputer": "median",
+    "numeric_scaler": "RobustScaler",
+    "categorical_imputer": "constant 'Unknown'",
+    "encoder": "OneHotEncoder (min_frequency=100, infrequent_if_exist)",
+    "leakage_columns_excluded": [
+      "reservation_status",
+      "reservation_status_date",
+      "assigned_room_type",
+      "booking_changes",
+      "days_in_waiting_list"
+    ]
+  },
+  "model": {
+    "selected": "Random Forest (tuned)",
+    "best_params": {
+      "n_estimators": 400,
+      "min_samples_split": 5,
+      "min_samples_leaf": 2,
+      "max_leaf_nodes": 2048,
+      "max_features": "sqrt",
+      "max_depth": 30
+    },
+    "cv_roc_auc": 0.9222930577424182,
+    "training_seconds": 125.60906529426575,
+    "threshold": 0.38,
+    "probability_note": "Random forest scores are uncalibrated model-estimated probabilities. They rank risk well but should not be treated as exact real-world probabilities."
+  },
+  "validation_comparison": [
+    {
+      "model": "Random Forest",
+      "accuracy": 0.8483468286099866,
+      "precision": 0.8348248529787778,
+      "recall": 0.7391894951324428,
+      "f1": 0.7841018251681076,
+      "roc_auc": 0.9245988610162443,
+      "brier": 0.10536536728716664,
+      "threshold": 0.5,
+      "fit_seconds": 5.561018705368042
+    },
+    {
+      "model": "Gradient Boosting",
+      "accuracy": 0.8322368421052632,
+      "precision": 0.8145077720207254,
+      "recall": 0.7117953362010414,
+      "f1": 0.7596955418629938,
+      "roc_auc": 0.9147786762415057,
+      "brier": 0.11321572424515888,
+      "threshold": 0.5,
+      "fit_seconds": 30.575840711593628
+    },
+    {
+      "model": "Logistic Regression",
+      "accuracy": 0.8143134278002699,
+      "precision": 0.8106857383256205,
+      "recall": 0.654403441249717,
+      "f1": 0.7242092076417163,
+      "roc_auc": 0.8932119187914396,
+      "brier": 0.12434378643562005,
+      "threshold": 0.5,
+      "fit_seconds": 1.300964117050171
+    },
+    {
+      "model": "Baseline (majority class)",
+      "accuracy": 0.6274460188933874,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.5,
+      "brier": 0.23375751404676628,
+      "threshold": 0.5,
+      "fit_seconds": 0.6353683471679688
+    }
+  ],
+  "baseline_metrics": {
+    "model": "Baseline (majority class)",
+    "accuracy": 0.6274460188933874,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "roc_auc": 0.5,
+    "brier": 0.23375751404676628,
+    "threshold": 0.5,
+    "fit_seconds": 0.6353683471679688
+  },
+  "tuning": {
+    "default_rf": {
+      "model": "Random Forest",
+      "accuracy": 0.8483468286099866,
+      "precision": 0.8348248529787778,
+      "recall": 0.7391894951324428,
+      "f1": 0.7841018251681076,
+      "roc_auc": 0.9245988610162443,
+      "brier": 0.10536536728716664,
+      "threshold": 0.5,
+      "fit_seconds": 5.561018705368042
+    },
+    "tuned_rf": {
+      "model": "Tuned Random Forest",
+      "accuracy": 0.8477985829959515,
+      "precision": 0.7831978319783198,
+      "recall": 0.8178628028073353,
+      "f1": 0.8001550473448142,
+      "roc_auc": 0.9277221963753616,
+      "brier": 0.10585130576934888,
+      "threshold": 0.38
+    }
+  },
+  "final_test_metrics": {
+    "model": "Tuned Random Forest",
+    "accuracy": 0.8366434745941387,
+    "precision": 0.7689722463139635,
+    "recall": 0.8027387958352196,
+    "f1": 0.7854928017718715,
+    "roc_auc": 0.9238300204416425,
+    "brier": 0.10867591847020429,
+    "threshold": 0.38
+  },
+  "temporal_metrics": {
+    "model": "Temporal holdout (2017)",
+    "accuracy": 0.7887629909402849,
+    "precision": 0.7689942248556214,
+    "recall": 0.6518118245390973,
+    "f1": 0.7055706568489144,
+    "roc_auc": 0.8686293894608119,
+    "brier": 0.14775808466287182,
+    "threshold": 0.38,
+    "fit_seconds": 9.899101734161377
+  },
+  "feature_importance": [
+    {
+      "feature": "Country",
+      "raw_feature": "country",
+      "importance": 0.11724277084526215
+    },
+    {
+      "feature": "Deposit type",
+      "raw_feature": "deposit_type",
+      "importance": 0.09468462193327323
+    },
+    {
+      "feature": "Market segment",
+      "raw_feature": "market_segment",
+      "importance": 0.0630515778297315
+    },
+    {
+      "feature": "Special requests",
+      "raw_feature": "total_of_special_requests",
+      "importance": 0.059917112885455155
+    },
+    {
+      "feature": "Lead time (days)",
+      "raw_feature": "lead_time",
+      "importance": 0.050690189668118175
+    },
+    {
+      "feature": "Customer type",
+      "raw_feature": "customer_type",
+      "importance": 0.0449205416464945
+    },
+    {
+      "feature": "Car parking spaces",
+      "raw_feature": "required_car_parking_spaces",
+      "importance": 0.023744944999851633
+    },
+    {
+      "feature": "Previous cancellations",
+      "raw_feature": "previous_cancellations",
+      "importance": 0.02153875431838133
+    },
+    {
+      "feature": "Distribution channel",
+      "raw_feature": "distribution_channel",
+      "importance": 0.01798375356635729
+    },
+    {
+      "feature": "Average daily rate (ADR)",
+      "raw_feature": "adr",
+      "importance": 0.017727469935872705
+    },
+    {
+      "feature": "Arrival month",
+      "raw_feature": "arrival_date_month",
+      "importance": 0.011307879506575809
+    },
+    {
+      "feature": "Meal plan",
+      "raw_feature": "meal",
+      "importance": 0.008103972859421396
+    },
+    {
+      "feature": "Hotel type",
+      "raw_feature": "hotel",
+      "importance": 0.007986962213915497
+    },
+    {
+      "feature": "Total nights",
+      "raw_feature": "total_nights",
+      "importance": 0.007073939017268112
+    },
+    {
+      "feature": "Booked through an agent",
+      "raw_feature": "has_agent",
+      "importance": 0.005600014891948343
+    }
+  ],
+  "dashboard": {
+    "hotel": [
+      {
+        "hotel": "City Hotel",
+        "bookings": 78898,
+        "cancellation_rate": 0.41908540140434486
+      },
+      {
+        "hotel": "Resort Hotel",
+        "bookings": 39665,
+        "cancellation_rate": 0.2800958023446363
+      }
+    ],
+    "month": [
+      {
+        "arrival_date_month": "January",
+        "bookings": 5871,
+        "cancellation_rate": 0.30710270822687785
+      },
+      {
+        "arrival_date_month": "February",
+        "bookings": 7998,
+        "cancellation_rate": 0.3358339584896224
+      },
+      {
+        "arrival_date_month": "March",
+        "bookings": 9714,
+        "cancellation_rate": 0.3237595223388923
+      },
+      {
+        "arrival_date_month": "April",
+        "bookings": 11045,
+        "cancellation_rate": 0.40878225441376187
+      },
+      {
+        "arrival_date_month": "May",
+        "bookings": 11704,
+        "cancellation_rate": 0.3994360902255639
+      },
+      {
+        "arrival_date_month": "June",
+        "bookings": 10891,
+        "cancellation_rate": 0.41612340464603803
+      },
+      {
+        "arrival_date_month": "July",
+        "bookings": 12586,
+        "cancellation_rate": 0.37629111711425395
+      },
+      {
+        "arrival_date_month": "August",
+        "bookings": 13812,
+        "cancellation_rate": 0.3791630466261222
+      },
+      {
+        "arrival_date_month": "September",
+        "bookings": 10477,
+        "cancellation_rate": 0.39266965734465975
+      },
+      {
+        "arrival_date_month": "October",
+        "bookings": 11064,
+        "cancellation_rate": 0.3836767895878525
+      },
+      {
+        "arrival_date_month": "November",
+        "bookings": 6712,
+        "cancellation_rate": 0.31585220500595945
+      },
+      {
+        "arrival_date_month": "December",
+        "bookings": 6689,
+        "cancellation_rate": 0.3538645537449544
+      }
+    ],
+    "market_segment": [
+      {
+        "market_segment": "Online TA",
+        "bookings": 56129,
+        "cancellation_rate": 0.3692030857488999
+      },
+      {
+        "market_segment": "Offline TA/TO",
+        "bookings": 24048,
+        "cancellation_rate": 0.34514304723885564
+      },
+      {
+        "market_segment": "Groups",
+        "bookings": 19758,
+        "cancellation_rate": 0.6120558761008199
+      },
+      {
+        "market_segment": "Direct",
+        "bookings": 12449,
+        "cancellation_rate": 0.15503253273355289
+      },
+      {
+        "market_segment": "Corporate",
+        "bookings": 5231,
+        "cancellation_rate": 0.18906518830051616
+      },
+      {
+        "market_segment": "Complementary",
+        "bookings": 715,
+        "cancellation_rate": 0.12167832167832168
+      },
+      {
+        "market_segment": "Aviation",
+        "bookings": 231,
+        "cancellation_rate": 0.22077922077922077
+      }
+    ],
+    "deposit_type": [
+      {
+        "deposit_type": "No Deposit",
+        "bookings": 103815,
+        "cancellation_rate": 0.2855656697009103
+      },
+      {
+        "deposit_type": "Non Refund",
+        "bookings": 14586,
+        "cancellation_rate": 0.9936240230357878
+      },
+      {
+        "deposit_type": "Refundable",
+        "bookings": 162,
+        "cancellation_rate": 0.2222222222222222
+      }
+    ],
+    "lead_band": [
+      {
+        "lead_band": "0–7",
+        "bookings": 19246,
+        "cancellation_rate": 0.09731892341265717
+      },
+      {
+        "lead_band": "8–30",
+        "bookings": 18848,
+        "cancellation_rate": 0.27997665534804755
+      },
+      {
+        "lead_band": "31–90",
+        "bookings": 29436,
+        "cancellation_rate": 0.3783122706889523
+      },
+      {
+        "lead_band": "91–180",
+        "bookings": 26384,
+        "cancellation_rate": 0.4479229836264403
+      },
+      {
+        "lead_band": "181–365",
+        "bookings": 21505,
+        "cancellation_rate": 0.5553127179725645
+      },
+      {
+        "lead_band": "366+",
+        "bookings": 3144,
+        "cancellation_rate": 0.6771628498727735
+      }
+    ],
+    "top_countries": [
+      "PRT",
+      "GBR",
+      "FRA",
+      "ESP",
+      "DEU",
+      "ITA",
+      "IRL",
+      "BEL",
+      "BRA",
+      "NLD",
+      "USA",
+      "CHE"
+    ],
+    "avg_lead_time": 104.50565522127476,
+    "avg_adr": 102.48004697924308
+  },
+  "form_options": {
+    "hotel": [
+      "City Hotel",
+      "Resort Hotel"
+    ],
+    "arrival_date_month": [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ],
+    "meal": [
+      "BB",
+      "FB",
+      "HB",
+      "SC",
+      "Undefined"
+    ],
+    "country": [
+      "PRT",
+      "GBR",
+      "FRA",
+      "ESP",
+      "DEU",
+      "ITA",
+      "IRL",
+      "BEL",
+      "BRA",
+      "NLD",
+      "USA",
+      "CHE",
+      "Other"
+    ],
+    "market_segment": [
+      "Aviation",
+      "Complementary",
+      "Corporate",
+      "Direct",
+      "Groups",
+      "Offline TA/TO",
+      "Online TA"
+    ],
+    "distribution_channel": [
+      "Corporate",
+      "Direct",
+      "GDS",
+      "TA/TO"
+    ],
+    "reserved_room_type": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "L"
+    ],
+    "deposit_type": [
+      "No Deposit",
+      "Non Refund",
+      "Refundable"
+    ],
+    "customer_type": [
+      "Contract",
+      "Group",
+      "Transient",
+      "Transient-Party"
+    ]
+  },
+  "numeric_ranges": {
+    "lead_time": {
+      "min": 0.0,
+      "max": 709.0,
+      "median": 70.0
+    },
+    "stays_in_weekend_nights": {
+      "min": 0.0,
+      "max": 19.0,
+      "median": 1.0
+    },
+    "stays_in_week_nights": {
+      "min": 0.0,
+      "max": 50.0,
+      "median": 2.0
+    },
+    "adults": {
+      "min": 0.0,
+      "max": 55.0,
+      "median": 2.0
+    },
+    "children": {
+      "min": 0.0,
+      "max": 10.0,
+      "median": 0.0
+    },
+    "babies": {
+      "min": 0.0,
+      "max": 10.0,
+      "median": 0.0
+    },
+    "previous_cancellations": {
+      "min": 0.0,
+      "max": 26.0,
+      "median": 0.0
+    },
+    "previous_bookings_not_canceled": {
+      "min": 0.0,
+      "max": 72.0,
+      "median": 0.0
+    },
+    "adr": {
+      "min": 0.0,
+      "max": 510.0,
+      "median": 95.0
+    },
+    "required_car_parking_spaces": {
+      "min": 0.0,
+      "max": 8.0,
+      "median": 0.0
+    },
+    "total_of_special_requests": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 0.0
+    }
+  },
+  "limitations": [
+    "Historical data from 2015–2017 and two Portuguese hotels.",
+    "Observational associations, not causal effects.",
+    "Exact duplicate booking profiles retained and grouped across splits.",
+    "Probability scores are not formally calibrated.",
+    "No inventory, competitor pricing, weather, or contact-centre data."
+  ]
+}

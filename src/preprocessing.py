@@ -298,6 +298,8 @@ def display_feature_name(name: str) -> str:
     label = FEATURE_LABELS.get(base, base.replace("_", " ").title())
     if base != name and name.startswith(f"{base}_"):
         value = name[len(base) + 1:]
+        if value == "infrequent_sklearn":
+            value = "Other / rare"
         return f"{label}: {value}"
     return label
 
