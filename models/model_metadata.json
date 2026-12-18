@@ -1,7 +1,7 @@
 {
   "project": "Hotel Cancellation Risk Manager",
   "repository": "https://github.com/OmarHanii-bit/Hotel-Cancellation-Risk-Manager",
-  "trained_at_utc": "2026-12-08T16:09:41.628704+00:00",
+  "trained_at_utc": "2026-12-13T08:47:46.358531+00:00",
   "dataset": {
     "name": "Hotel Booking Demand",
     "source": "https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand",
@@ -84,7 +84,7 @@
       "max_depth": 30
     },
     "cv_roc_auc": 0.9222930577424182,
-    "training_seconds": 125.60906529426575,
+    "training_seconds": 203.9923436641693,
     "threshold": 0.38,
     "probability_note": "Random forest scores are uncalibrated model-estimated probabilities. They rank risk well but should not be treated as exact real-world probabilities."
   },
@@ -95,10 +95,10 @@
       "precision": 0.8348248529787778,
       "recall": 0.7391894951324428,
       "f1": 0.7841018251681076,
-      "roc_auc": 0.9245988610162443,
+      "roc_auc": 0.9245988191695902,
       "brier": 0.10536536728716664,
       "threshold": 0.5,
-      "fit_seconds": 5.561018705368042
+      "fit_seconds": 22.330353498458862
     },
     {
       "model": "Gradient Boosting",
@@ -109,7 +109,7 @@
       "roc_auc": 0.9147786762415057,
       "brier": 0.11321572424515888,
       "threshold": 0.5,
-      "fit_seconds": 30.575840711593628
+      "fit_seconds": 64.26051688194275
     },
     {
       "model": "Logistic Regression",
@@ -120,7 +120,7 @@
       "roc_auc": 0.8932119187914396,
       "brier": 0.12434378643562005,
       "threshold": 0.5,
-      "fit_seconds": 1.300964117050171
+      "fit_seconds": 3.6718909740448
     },
     {
       "model": "Baseline (majority class)",
@@ -131,7 +131,7 @@
       "roc_auc": 0.5,
       "brier": 0.23375751404676628,
       "threshold": 0.5,
-      "fit_seconds": 0.6353683471679688
+      "fit_seconds": 1.9022717475891113
     }
   ],
   "baseline_metrics": {
@@ -143,7 +143,7 @@
     "roc_auc": 0.5,
     "brier": 0.23375751404676628,
     "threshold": 0.5,
-    "fit_seconds": 0.6353683471679688
+    "fit_seconds": 1.9022717475891113
   },
   "tuning": {
     "default_rf": {
@@ -152,10 +152,10 @@
       "precision": 0.8348248529787778,
       "recall": 0.7391894951324428,
       "f1": 0.7841018251681076,
-      "roc_auc": 0.9245988610162443,
+      "roc_auc": 0.9245988191695902,
       "brier": 0.10536536728716664,
       "threshold": 0.5,
-      "fit_seconds": 5.561018705368042
+      "fit_seconds": 22.330353498458862
     },
     "tuned_rf": {
       "model": "Tuned Random Forest",
@@ -187,8 +187,155 @@
     "roc_auc": 0.8686293894608119,
     "brier": 0.14775808466287182,
     "threshold": 0.38,
-    "fit_seconds": 9.899101734161377
+    "fit_seconds": 10.276015758514404
   },
+  "cost_sensitivity": [
+    {
+      "cost_ratio_fn_fp": 1,
+      "threshold": 0.46,
+      "false_negatives": 2183,
+      "false_positives": 1291,
+      "precision": 0.8374464870309746,
+      "recall": 0.7528865745981436,
+      "f1": 0.7929184549356223,
+      "cost_per_1000": 146.5080971659919
+    },
+    {
+      "cost_ratio_fn_fp": 2,
+      "threshold": 0.34,
+      "false_negatives": 1284,
+      "false_positives": 2504,
+      "precision": 0.7509448975532127,
+      "recall": 0.8546524790581843,
+      "f1": 0.7994493858534519,
+      "cost_per_1000": 213.90013495276654
+    },
+    {
+      "cost_ratio_fn_fp": 3,
+      "threshold": 0.25,
+      "false_negatives": 671,
+      "false_positives": 4244,
+      "precision": 0.6579350366728459,
+      "recall": 0.924043468417478,
+      "f1": 0.7686078809848877,
+      "cost_per_1000": 263.87483130904184
+    },
+    {
+      "cost_ratio_fn_fp": 5,
+      "threshold": 0.23,
+      "false_negatives": 549,
+      "false_positives": 4743,
+      "precision": 0.6359379797359533,
+      "recall": 0.9378537468870274,
+      "f1": 0.7579361449089744,
+      "cost_per_1000": 315.7894736842105
+    },
+    {
+      "cost_ratio_fn_fp": 10,
+      "threshold": 0.14,
+      "false_negatives": 180,
+      "false_positives": 7211,
+      "precision": 0.5454774661203908,
+      "recall": 0.9796241793072221,
+      "f1": 0.7007571156726993,
+      "cost_per_1000": 380.0185560053981
+    }
+  ],
+  "targeting": {
+    "contact_levels": [
+      {
+        "contact_share": 0.05,
+        "bookings_contacted": 1186,
+        "cancellations_captured": 1186,
+        "capture_rate": 0.1342236306020824,
+        "lift": 2.6844726120416476
+      },
+      {
+        "contact_share": 0.1,
+        "bookings_contacted": 2372,
+        "cancellations_captured": 2372,
+        "capture_rate": 0.2684472612041648,
+        "lift": 2.6844726120416476
+      },
+      {
+        "contact_share": 0.15,
+        "bookings_contacted": 3558,
+        "cancellations_captured": 3534,
+        "capture_rate": 0.39995473064735176,
+        "lift": 2.666364870982345
+      },
+      {
+        "contact_share": 0.2,
+        "bookings_contacted": 4743,
+        "cancellations_captured": 4512,
+        "capture_rate": 0.5106382978723404,
+        "lift": 2.553191489361702
+      },
+      {
+        "contact_share": 0.25,
+        "bookings_contacted": 5929,
+        "cancellations_captured": 5371,
+        "capture_rate": 0.6078542326844726,
+        "lift": 2.4314169307378903
+      },
+      {
+        "contact_share": 0.3,
+        "bookings_contacted": 7115,
+        "cancellations_captured": 6102,
+        "capture_rate": 0.6905839746491625,
+        "lift": 2.3019465821638754
+      },
+      {
+        "contact_share": 0.4,
+        "bookings_contacted": 9486,
+        "cancellations_captured": 7220,
+        "capture_rate": 0.8171118153010412,
+        "lift": 2.042779538252603
+      },
+      {
+        "contact_share": 0.5,
+        "bookings_contacted": 11858,
+        "cancellations_captured": 7977,
+        "capture_rate": 0.9027840651878678,
+        "lift": 1.8055681303757356
+      }
+    ],
+    "capture_at_10pct": 0.2684472612041648,
+    "capture_at_20pct": 0.5106382978723404,
+    "lift_at_10pct": 2.6844726120416476
+  },
+  "test_confidence_intervals": [
+    {
+      "metric": "accuracy",
+      "estimate": 0.8366434745941387,
+      "ci_low": 0.8318363904701666,
+      "ci_high": 0.8410309930423783
+    },
+    {
+      "metric": "precision",
+      "estimate": 0.7689722463139635,
+      "ci_low": 0.759794796429349,
+      "ci_high": 0.7764244316952453
+    },
+    {
+      "metric": "recall",
+      "estimate": 0.8027387958352196,
+      "ci_low": 0.7947092367592751,
+      "ci_high": 0.8112744573947648
+    },
+    {
+      "metric": "f1",
+      "estimate": 0.7854928017718715,
+      "ci_low": 0.7788638535796474,
+      "ci_high": 0.7922889225141657
+    },
+    {
+      "metric": "roc_auc",
+      "estimate": 0.9238300204416425,
+      "ci_low": 0.92046933464784,
+      "ci_high": 0.9271331051760641
+    }
+  ],
   "feature_importance": [
     {
       "feature": "Country",
@@ -427,6 +574,204 @@
         "cancellation_rate": 0.6771628498727735
       }
     ],
+    "segment_lead_matrix": [
+      {
+        "market_segment": "Complementary",
+        "lead_band": "0–7",
+        "bookings": 88,
+        "cancellation_rate": 0.07954545454545454
+      },
+      {
+        "market_segment": "Complementary",
+        "lead_band": "8–30",
+        "bookings": 23,
+        "cancellation_rate": 0.17391304347826086
+      },
+      {
+        "market_segment": "Complementary",
+        "lead_band": "31–90",
+        "bookings": 11,
+        "cancellation_rate": 0.09090909090909091
+      },
+      {
+        "market_segment": "Corporate",
+        "lead_band": "0–7",
+        "bookings": 530,
+        "cancellation_rate": 0.09811320754716982
+      },
+      {
+        "market_segment": "Corporate",
+        "lead_band": "8–30",
+        "bookings": 319,
+        "cancellation_rate": 0.2476489028213166
+      },
+      {
+        "market_segment": "Corporate",
+        "lead_band": "31–90",
+        "bookings": 92,
+        "cancellation_rate": 0.21739130434782608
+      },
+      {
+        "market_segment": "Corporate",
+        "lead_band": "91–180",
+        "bookings": 14,
+        "cancellation_rate": 0.07142857142857142
+      },
+      {
+        "market_segment": "Corporate",
+        "lead_band": "181–365",
+        "bookings": 15,
+        "cancellation_rate": 0.13333333333333333
+      },
+      {
+        "market_segment": "Direct",
+        "lead_band": "0–7",
+        "bookings": 1021,
+        "cancellation_rate": 0.059745347698334964
+      },
+      {
+        "market_segment": "Direct",
+        "lead_band": "8–30",
+        "bookings": 405,
+        "cancellation_rate": 0.18271604938271604
+      },
+      {
+        "market_segment": "Direct",
+        "lead_band": "31–90",
+        "bookings": 466,
+        "cancellation_rate": 0.2446351931330472
+      },
+      {
+        "market_segment": "Direct",
+        "lead_band": "91–180",
+        "bookings": 358,
+        "cancellation_rate": 0.17318435754189945
+      },
+      {
+        "market_segment": "Direct",
+        "lead_band": "181–365",
+        "bookings": 193,
+        "cancellation_rate": 0.23316062176165803
+      },
+      {
+        "market_segment": "Groups",
+        "lead_band": "0–7",
+        "bookings": 161,
+        "cancellation_rate": 0.16770186335403728
+      },
+      {
+        "market_segment": "Groups",
+        "lead_band": "8–30",
+        "bookings": 331,
+        "cancellation_rate": 0.2598187311178248
+      },
+      {
+        "market_segment": "Groups",
+        "lead_band": "31–90",
+        "bookings": 764,
+        "cancellation_rate": 0.5327225130890052
+      },
+      {
+        "market_segment": "Groups",
+        "lead_band": "91–180",
+        "bookings": 1139,
+        "cancellation_rate": 0.6716417910447762
+      },
+      {
+        "market_segment": "Groups",
+        "lead_band": "181–365",
+        "bookings": 1211,
+        "cancellation_rate": 0.643270024772915
+      },
+      {
+        "market_segment": "Groups",
+        "lead_band": "366+",
+        "bookings": 449,
+        "cancellation_rate": 0.8552338530066815
+      },
+      {
+        "market_segment": "Offline TA/TO",
+        "lead_band": "0–7",
+        "bookings": 358,
+        "cancellation_rate": 0.07262569832402235
+      },
+      {
+        "market_segment": "Offline TA/TO",
+        "lead_band": "8–30",
+        "bookings": 508,
+        "cancellation_rate": 0.2204724409448819
+      },
+      {
+        "market_segment": "Offline TA/TO",
+        "lead_band": "31–90",
+        "bookings": 1099,
+        "cancellation_rate": 0.25477707006369427
+      },
+      {
+        "market_segment": "Offline TA/TO",
+        "lead_band": "91–180",
+        "bookings": 1339,
+        "cancellation_rate": 0.47423450336071693
+      },
+      {
+        "market_segment": "Offline TA/TO",
+        "lead_band": "181–365",
+        "bookings": 1302,
+        "cancellation_rate": 0.4877112135176651
+      },
+      {
+        "market_segment": "Offline TA/TO",
+        "lead_band": "366+",
+        "bookings": 155,
+        "cancellation_rate": 0.2645161290322581
+      },
+      {
+        "market_segment": "Online TA",
+        "lead_band": "0–7",
+        "bookings": 1779,
+        "cancellation_rate": 0.10736368746486791
+      },
+      {
+        "market_segment": "Online TA",
+        "lead_band": "8–30",
+        "bookings": 2156,
+        "cancellation_rate": 0.3098330241187384
+      },
+      {
+        "market_segment": "Online TA",
+        "lead_band": "31–90",
+        "bookings": 3222,
+        "cancellation_rate": 0.4084419615145872
+      },
+      {
+        "market_segment": "Online TA",
+        "lead_band": "91–180",
+        "bookings": 2627,
+        "cancellation_rate": 0.4358583936048725
+      },
+      {
+        "market_segment": "Online TA",
+        "lead_band": "181–365",
+        "bookings": 1520,
+        "cancellation_rate": 0.5230263157894737
+      }
+    ],
+    "segment_order": [
+      "Online TA",
+      "Offline TA/TO",
+      "Groups",
+      "Direct",
+      "Corporate",
+      "Complementary"
+    ],
+    "lead_band_order": [
+      "0–7",
+      "8–30",
+      "31–90",
+      "91–180",
+      "181–365",
+      "366+"
+    ],
     "top_countries": [
       "PRT",
       "GBR",
@@ -442,7 +787,13 @@
       "CHE"
     ],
     "avg_lead_time": 104.50565522127476,
-    "avg_adr": 102.48004697924308
+    "avg_adr": 102.48004697924308,
+    "segment_min_bookings": 50,
+    "segment_cell_min_bookings": 10,
+    "excluded_segments": [
+      "Aviation",
+      "Undefined"
+    ]
   },
   "form_options": {
     "hotel": [

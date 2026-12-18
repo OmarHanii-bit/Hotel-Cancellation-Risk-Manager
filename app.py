@@ -82,14 +82,14 @@ st.markdown(
     @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap');
 
     :root {
-        --navy: #0B1220;
-        --panel: #111A2B;
-        --panel-2: #141F33;
-        --line: #24324A;
+        --obsidian: #070707;
+        --panel: #111111;
+        --panel-2: #161616;
+        --line: #2A2A2A;
         --gold: #C9A86A;
         --gold-soft: #E7D4AC;
         --cream: #F4F1E8;
-        --muted: #93A0B4;
+        --muted: #A6A19A;
         --teal: #2A9D8F;
         --coral: #E76F51;
     }
@@ -102,7 +102,7 @@ st.markdown(
         background:
             radial-gradient(circle at 88% 2%, rgba(201, 168, 106, 0.10), transparent 32rem),
             radial-gradient(circle at 4% 22%, rgba(42, 157, 143, 0.08), transparent 28rem),
-            #0B1220;
+            #070707;
     }
 
     [data-testid="stHeader"] { background: transparent; }
@@ -119,7 +119,7 @@ st.markdown(
     }
 
     [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #0E1727 0%, #0A101C 100%);
+        background: linear-gradient(180deg, #0C0C0C 0%, #070707 100%);
         border-right: 1px solid var(--line);
     }
 
@@ -144,7 +144,7 @@ st.markdown(
     }
 
     p, li, label, .stMarkdown {
-        color: #D9DFE9;
+        color: #D6D1C9;
     }
 
     .brand {
@@ -214,7 +214,7 @@ st.markdown(
     }
 
     .kpi-card {
-        background: linear-gradient(145deg, #141F33 0%, #0F1726 100%);
+        background: linear-gradient(145deg, #161616 0%, #0C0C0C 100%);
         border: 1px solid var(--line);
         border-radius: 16px;
         padding: 1.1rem 1.2rem 1rem 1.2rem;
@@ -245,7 +245,7 @@ st.markdown(
     }
 
     .panel {
-        background: linear-gradient(145deg, #131D2F 0%, #0F1726 100%);
+        background: linear-gradient(145deg, #131313 0%, #0C0C0C 100%);
         border: 1px solid var(--line);
         border-radius: 18px;
         padding: 1.2rem 1.25rem;
@@ -299,7 +299,7 @@ st.markdown(
         border: 1px solid var(--line);
         background:
             radial-gradient(circle at 85% 15%, rgba(201, 168, 106, 0.16), transparent 18rem),
-            linear-gradient(145deg, #162238 0%, #0E1726 100%);
+            linear-gradient(145deg, #171717 0%, #0C0C0C 100%);
         padding: 1.5rem 1.5rem 1.3rem 1.5rem;
         margin-bottom: 1rem;
     }
@@ -335,7 +335,7 @@ st.markdown(
 
     .risk-track {
         height: 9px;
-        background: #1B2940;
+        background: #262626;
         border-radius: 999px;
         overflow: hidden;
         margin-top: 1.1rem;
@@ -385,7 +385,7 @@ st.markdown(
 
     .stButton > button {
         background: var(--gold);
-        color: #0B1220;
+        color: #070707;
         border: 0;
         border-radius: 10px;
         font-weight: 700;
@@ -394,12 +394,12 @@ st.markdown(
 
     .stButton > button:hover {
         background: var(--gold-soft);
-        color: #0B1220;
+        color: #070707;
     }
 
     .stFormSubmitButton > button {
         background: var(--gold);
-        color: #0B1220;
+        color: #070707;
         border: 0;
         border-radius: 10px;
         font-weight: 700;
@@ -409,12 +409,12 @@ st.markdown(
 
     .stFormSubmitButton > button:hover {
         background: var(--gold-soft);
-        color: #0B1220;
+        color: #070707;
     }
 
     div[data-baseweb="select"] > div,
     div[data-baseweb="input"] > div {
-        background: #0F1726;
+        background: #0C0C0C;
         border-color: var(--line);
     }
 
@@ -426,7 +426,7 @@ st.markdown(
     }
 
     .footer {
-        color: #6F7D91;
+        color: #6F6A63;
         font-size: 0.72rem;
         text-align: center;
         padding-top: 2.2rem;
@@ -533,18 +533,18 @@ def chart_theme(chart: alt.Chart, height: int = 285) -> alt.Chart:
         chart.properties(height=height, background="transparent")
         .configure_view(strokeOpacity=0)
         .configure_axis(
-            labelColor="#9AA8BC",
-            titleColor="#C8D0DC",
-            gridColor="#223047",
-            domainColor="#2B3A52",
-            tickColor="#2B3A52",
+            labelColor="#B3ADA5",
+            titleColor="#E8E3D8",
+            gridColor="#2B2B2B",
+            domainColor="#3A3A3A",
+            tickColor="#3A3A3A",
             labelFont="DM Sans",
             titleFont="DM Sans",
             titleFontWeight=600,
         )
         .configure_legend(
-            labelColor="#9AA8BC",
-            titleColor="#C8D0DC",
+            labelColor="#B3ADA5",
+            titleColor="#E8E3D8",
             labelFont="DM Sans",
             titleFont="DM Sans",
         )
@@ -621,7 +621,7 @@ with st.sidebar:
     st.markdown('<div class="sidebar-rule"></div>', unsafe_allow_html=True)
     page = st.radio(
         "Navigation",
-        ["Overview", "Risk Prediction", "Model Insights", "About"],
+        ["Overview", "Risk Prediction", "Model Insights", "User Guide", "About"],
         label_visibility="collapsed",
         key="page_navigation",
     )
@@ -667,7 +667,7 @@ if page == "Overview":
                 "Bookings analysed",
                 fmt_int(metadata.get("dataset", {}).get("rows_clean")),
                 "cleaned reservations",
-                "#457B9D",
+                "#8C9BA8",
             ),
             (
                 "Cancellation rate",
@@ -786,7 +786,7 @@ if page == "Overview":
         if not market_df.empty:
             chart = (
                 alt.Chart(market_df)
-                .mark_bar(cornerRadiusTopRight=5, cornerRadiusBottomRight=5, color="#457B9D")
+                .mark_bar(cornerRadiusTopRight=5, cornerRadiusBottomRight=5, color="#8C9BA8")
                 .encode(
                     y=alt.Y("market_segment:N", sort="-x", title=None),
                     x=alt.X("cancellation_rate:Q", title="Cancellation rate",
@@ -865,7 +865,7 @@ if page == "Overview":
     section_label("MODEL AT A GLANCE")
     kpi_grid(
         [
-            ("Test precision", fmt_num(final_metrics.get("precision")), "flagged bookings that canceled", "#457B9D"),
+            ("Test precision", fmt_num(final_metrics.get("precision")), "flagged bookings that canceled", "#8C9BA8"),
             ("Test recall", fmt_num(final_metrics.get("recall")), "cancellations captured", "#2A9D8F"),
             ("Test F1", fmt_num(final_metrics.get("f1")), f"at threshold {threshold:.2f}", "#C9A86A"),
             ("Test Brier", fmt_num(final_metrics.get("brier")), "probability error", "#E76F51"),
@@ -1307,8 +1307,8 @@ elif page == "Model Insights":
 
     section_label("FINAL TEST PERFORMANCE")
     metric_specs = [
-        ("Accuracy", "accuracy", "#457B9D"),
-        ("Precision", "precision", "#457B9D"),
+        ("Accuracy", "accuracy", "#8C9BA8"),
+        ("Precision", "precision", "#8C9BA8"),
         ("Recall", "recall", "#2A9D8F"),
         ("F1", "f1", "#C9A86A"),
         ("ROC-AUC", "roc_auc", "#C9A86A"),
@@ -1379,6 +1379,185 @@ elif page == "Model Insights":
         else:
             st.info("The final evaluation figure is generated by Section 16 of the notebook.")
 
+    section_label("TARGETING VALUE")
+    targeting = metadata.get("targeting", {})
+    gains_df = pd.DataFrame(targeting.get("contact_levels", []))
+    if not gains_df.empty:
+        left, right = st.columns([1.45, 1])
+        with left:
+            baseline_df = pd.DataFrame({"contact_share": [0.0, 1.0], "capture_rate": [0.0, 1.0]})
+            gains_chart = (
+                alt.layer(
+                    alt.Chart(baseline_df)
+                    .mark_line(strokeDash=[5, 5], color="#6F6A63", strokeWidth=1.5)
+                    .encode(
+                        x=alt.X("contact_share:Q", title="Share of bookings contacted",
+                                axis=alt.Axis(format="%")),
+                        y=alt.Y("capture_rate:Q", title="Share of cancellations captured",
+                                axis=alt.Axis(format="%")),
+                    ),
+                    alt.Chart(gains_df)
+                    .mark_line(color="#C9A86A", strokeWidth=3,
+                               point=alt.OverlayMarkDef(size=55, color="#C9A86A"))
+                    .encode(
+                        x=alt.X("contact_share:Q", title="Share of bookings contacted",
+                                axis=alt.Axis(format="%")),
+                        y=alt.Y("capture_rate:Q", title="Share of cancellations captured",
+                                axis=alt.Axis(format="%")),
+                        tooltip=[
+                            alt.Tooltip("contact_share:Q", title="Contacted", format=".0%"),
+                            alt.Tooltip("bookings_contacted:Q", title="Bookings", format=","),
+                            alt.Tooltip("capture_rate:Q", title="Cancellations captured", format=".1%"),
+                            alt.Tooltip("lift:Q", title="Lift vs random", format=".2f"),
+                        ],
+                    ),
+                )
+                .properties(title="Cumulative gains: concentrate contact where it pays")
+            )
+            st.altair_chart(chart_theme(gains_chart, height=310), width="stretch")
+        with right:
+            st.markdown("**Practical contact levels**")
+            contact_view = gains_df[gains_df["contact_share"].isin([0.05, 0.10, 0.20, 0.30])].copy()
+            contact_view["Contacted"] = contact_view["contact_share"].map(lambda value: f"{value:.0%}")
+            contact_view["Cancellations captured"] = contact_view["capture_rate"].map(lambda value: f"{value:.1%}")
+            contact_view["Lift"] = contact_view["lift"].map(lambda value: f"{value:.2f}x")
+            st.dataframe(
+                contact_view[["Contacted", "bookings_contacted", "Cancellations captured", "Lift"]]
+                .rename(columns={"bookings_contacted": "Bookings"}),
+                width="stretch",
+                hide_index=True,
+            )
+            st.caption(
+                "Test-set ranking. Lift is the capture rate divided by the share of bookings contacted."
+            )
+        capture_10 = targeting.get("capture_at_10pct")
+        lift_10 = targeting.get("lift_at_10pct")
+        capture_20 = targeting.get("capture_at_20pct")
+        if capture_10 is not None:
+            st.markdown(
+                f"""
+                <div class="callout">
+                    <strong>Capacity matters.</strong> Contacting the highest-risk 10% of test bookings captures
+                    <strong>{fmt_pct(capture_10)}</strong> of cancellations
+                    ({fmt_num(lift_10, 2)}x random contact). At 20% contact the capture rate is
+                    <strong>{fmt_pct(capture_20)}</strong>. These are test-sample estimates, not a guarantee
+                    of campaign retention.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+    else:
+        st.info("Run the enhanced notebook to generate the targeting analysis.")
+
+    section_label("THRESHOLD POLICY")
+    cost_df = pd.DataFrame(metadata.get("cost_sensitivity", []))
+    if not cost_df.empty:
+        cost_view = cost_df.rename(columns={
+            "cost_ratio_fn_fp": "Missed cancellation : false alarm",
+            "threshold": "Cost-optimal threshold",
+            "false_negatives": "Missed cancellations",
+            "false_positives": "False alarms",
+            "precision": "Precision",
+            "recall": "Recall",
+            "f1": "F1",
+            "cost_per_1000": "Cost per 1,000",
+        }).copy()
+        cost_view["Missed cancellation : false alarm"] = cost_view[
+            "Missed cancellation : false alarm"
+        ].map(lambda value: f"{int(value)}:1")
+        st.dataframe(
+            cost_view[[
+                "Missed cancellation : false alarm", "Cost-optimal threshold",
+                "Missed cancellations", "False alarms", "Precision", "Recall", "Cost per 1,000",
+            ]].style.format({
+                "Cost-optimal threshold": "{:.2f}",
+                "Missed cancellations": "{:,}",
+                "False alarms": "{:,}",
+                "Precision": "{:.3f}",
+                "Recall": "{:.3f}",
+                "Cost per 1,000": "{:.1f}",
+            }),
+            width="stretch",
+            hide_index=True,
+        )
+        st.caption(
+            "Validation-only analysis. Cost is in cost units per 1,000 bookings, not currency. "
+            f"The saved F1 threshold is {threshold:.2f}; it is a documented operating choice, not a universal optimum."
+        )
+    else:
+        st.info("Run the enhanced notebook to generate the cost-sensitive threshold table.")
+
+    section_label("SEGMENT RISK MATRIX")
+    matrix_df = pd.DataFrame(dashboard.get("segment_lead_matrix", []))
+    if not matrix_df.empty:
+        segment_order = dashboard.get(
+            "segment_order", matrix_df["market_segment"].drop_duplicates().tolist()
+        )
+        lead_order = dashboard.get(
+            "lead_band_order", matrix_df["lead_band"].drop_duplicates().tolist()
+        )
+        matrix_chart = (
+            alt.Chart(matrix_df)
+            .mark_rect(cornerRadius=3)
+            .encode(
+                x=alt.X("lead_band:N", sort=lead_order, title="Lead time (days)",
+                        axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("market_segment:N", sort=segment_order, title=None,
+                        axis=alt.Axis(labelLimit=140, labelFontSize=11)),
+                color=alt.Color(
+                    "cancellation_rate:Q",
+                    scale=alt.Scale(range=["#141414", "#3A2F1E", "#8A6B3F", "#C9A86A", "#E76F51"]),
+                    legend=alt.Legend(title="Cancel rate", format="%"),
+                ),
+                tooltip=[
+                    alt.Tooltip("market_segment:N", title="Market segment"),
+                    alt.Tooltip("lead_band:N", title="Lead time (days)"),
+                    alt.Tooltip("bookings:Q", title="Bookings", format=","),
+                    alt.Tooltip("cancellation_rate:Q", title="Cancellation rate", format=".1%"),
+                ],
+            )
+            .properties(
+                title="Test-set risk matrix: segment x lead time",
+                padding={"left": 12, "right": 10, "top": 8, "bottom": 8},
+            )
+        )
+        st.altair_chart(chart_theme(matrix_chart, height=330), width="stretch")
+        min_segment = dashboard.get("segment_min_bookings", 50)
+        min_cell = dashboard.get("segment_cell_min_bookings", 10)
+        excluded_segments = dashboard.get("excluded_segments", [])
+        excluded_note = (
+            f" Segments below {min_segment} test bookings ({', '.join(excluded_segments)}) are excluded."
+            if excluded_segments
+            else ""
+        )
+        st.caption(
+            f"Cells with fewer than {min_cell} test bookings are hidden rather than shown as "
+            f"volatile rates.{excluded_note} The matrix is descriptive, not causal."
+        )
+    else:
+        st.info("Run the enhanced notebook to generate the segment matrix.")
+
+    section_label("SAMPLING UNCERTAINTY")
+    ci_df = pd.DataFrame(metadata.get("test_confidence_intervals", []))
+    if not ci_df.empty:
+        ci_view = ci_df.copy()
+        ci_view["Metric"] = ci_view["metric"].str.upper()
+        ci_view["Estimate"] = ci_view["estimate"].map(lambda value: f"{value:.4f}")
+        ci_view["95% interval"] = ci_view.apply(
+            lambda row: f"{row['ci_low']:.4f} - {row['ci_high']:.4f}", axis=1
+        )
+        st.dataframe(
+            ci_view[["Metric", "Estimate", "95% interval"]],
+            width="stretch",
+            hide_index=True,
+        )
+        st.caption(
+            "500 bootstrap resamples of the untouched test set. The interval describes sampling "
+            "uncertainty within this test set; it does not include temporal drift."
+        )
+    else:
+        st.info("Run the enhanced notebook to generate bootstrap confidence intervals.")
+
     section_label("TUNING AND RELIABILITY")
     best_params = metadata.get("model", {}).get("best_params", {})
     tuning_df = pd.DataFrame(
@@ -1416,6 +1595,192 @@ elif page == "Model Insights":
         </div>
         """,
         unsafe_allow_html=True,
+    )
+    footer()
+
+# ---------------------------------------------------------------------------
+# User guide
+# ---------------------------------------------------------------------------
+elif page == "User Guide":
+    page_header(
+        "ROLE-BASED PLAYBOOK",
+        "One dashboard. Five ways to use it.",
+        "Start with the decision you need to make, then use the page and evidence that fits your role. "
+        "The model is a decision-support tool, not an automatic verdict on a guest.",
+    )
+
+    st.markdown(
+        f"""
+        <div class="callout">
+            <strong>Read this first.</strong> The score estimates cancellation risk from information known at
+            booking time. The saved operating threshold is <strong>{threshold:.2f}</strong>. A high score
+            means "worth a conversation", not "this guest will cancel". Every action should keep a human
+            in the loop and follow the hotel's guest-treatment policy.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    section_label("CHOOSE YOUR ROLE")
+
+    with st.expander("Revenue manager - where should retention effort go?", expanded=True):
+        st.markdown(
+            f"""
+            **Start here:** Overview, then Model Insights.
+
+            1. Read the headline cancellation rate and the property, season, lead-time, and channel charts.
+            2. Open **Model Insights -> Targeting value** and compare 10%, 20%, and 30% contact capacity.
+            3. Use the **cost-sensitive threshold table** to align the score with the real cost of a missed
+               cancellation versus a false alarm.
+            4. Combine the score with rate, inventory, and demand context before changing a policy.
+
+            **Decision supported:** how many bookings to review, which segments to prioritise, and whether
+            the current threshold is too aggressive or too conservative.
+
+            **Guardrail:** the gains table is a test-set estimate of *capture*, not a promise of retention.
+            A campaign still needs an offer, a contact channel, and a measurement plan.
+            """
+        )
+
+    with st.expander("Reservations or contact-centre agent - which booking should I call first?"):
+        st.markdown(
+            f"""
+            **Start here:** Risk Prediction.
+
+            1. Enter the booking details known at reservation time.
+            2. Read the risk estimate and the low / medium / high band. The high-risk boundary is the saved
+               operating threshold of **{threshold:.2f}**.
+            3. Inspect the strongest SHAP factors. They explain the score, not the guest's character.
+            4. Use the suggested action as a conversation guide: confirm the stay, check flexibility, and
+               offer a relevant option. Record the outcome.
+
+            **Decision supported:** call order and conversation framing.
+
+            **Guardrail:** do not use the score to deny service, raise a price punitively, or make a
+            deterministic claim about the guest. Verify the booking details first; data-entry errors can
+            dominate the score.
+            """
+        )
+
+    with st.expander("Hotel general manager - what is my exposure this season?"):
+        st.markdown(
+            """
+            **Start here:** Overview, then the Model Insights segment matrix and temporal check.
+
+            1. Review the portfolio cancellation rate and the property comparison.
+            2. Use the segment x lead-time matrix to see where risk concentrates.
+            3. Check the temporal holdout result before assuming the random-split score will persist.
+            4. Escalate only after reviewing staffing, overbooking policy, and the guest-impact plan.
+
+            **Decision supported:** staffing and overbooking review, segment-level monitoring, and when to
+            ask for a model refresh.
+
+            **Guardrail:** the model covers two Portuguese hotels from 2015-2017. Do not transfer its
+            coefficients or threshold to another market without validation.
+            """
+        )
+
+    with st.expander("Data scientist or analyst - is the model stable enough to pilot?"):
+        st.markdown(
+            """
+            **Start here:** the notebook, then Model Insights.
+
+            1. Reproduce the grouped 60/20/20 split and confirm that no booking profile crosses partitions.
+            2. Review validation versus untouched-test metrics, calibration, and the bootstrap intervals.
+            3. Inspect the cost-sensitive threshold table and the cumulative gains curve.
+            4. Check the 2015-2016 to 2017 temporal holdout and the SHAP dependence plots.
+            5. Before a pilot, define drift monitors, a recalibration cadence, and a rollback rule.
+
+            **Decision supported:** whether the evidence is strong enough for a controlled pilot, and what
+            to monitor once it starts.
+
+            **Guardrail:** the probabilities are not formally calibrated; Brier score and reliability should
+            be tracked. A random-split score is not a production guarantee.
+            """
+        )
+
+    with st.expander("Student or instructor - how do I read this as a complete project?"):
+        st.markdown(
+            """
+            **Start here:** notebook sections 01-21.
+
+            1. Follow the requirement-to-evidence table in Section 21.
+            2. Read the interpretation after each figure and compare it with the actual output.
+            3. Trace one decision from EDA to preprocessing, model selection, threshold choice, and SHAP.
+            4. Rerun the notebook from the real CSV to verify reproducibility.
+
+            **Decision supported:** demonstrating an end-to-end, leakage-controlled classification project
+            with honest evaluation and a deployed interface.
+
+            **Guardrail:** do not report the test metrics as universal performance. The temporal gap and the
+            two-hotel sample are part of the result.
+            """
+        )
+
+    section_label("READ THE SCORE")
+    risk_band_table = pd.DataFrame([
+        ("Low", f"below {threshold * 0.55:.2f}", "Routine handling; no extra contact required."),
+        ("Medium", f"{threshold * 0.55:.2f} to {threshold:.2f}", "Include in the normal confirmation flow; monitor."),
+        ("High", f"{threshold:.2f} or above", "Prioritise a confirmation conversation; review the top factors."),
+    ], columns=["Band", "Estimated risk", "Suggested use"])
+    st.dataframe(risk_band_table, width="stretch", hide_index=True)
+    st.caption(
+        "Bands are a communication aid derived from the saved threshold. They are not a separate model "
+        "and they do not change the underlying score."
+    )
+
+    section_label("WHAT THIS PROJECT ADDS")
+    left, right = st.columns(2)
+    with left:
+        st.markdown(
+            """
+            - A **majority-class baseline** that shows why accuracy alone is misleading.
+            - Three classifier families under one leakage-controlled pipeline.
+            - Grouped cross-validation and a validation-only threshold choice.
+            - A **cost-sensitive threshold table** for 1:1 through 10:1 error costs.
+            - **Cumulative gains and lift** for limited contact capacity.
+            """
+        )
+    with right:
+        st.markdown(
+            """
+            - **Bootstrap confidence intervals** for the untouched-test metrics.
+            - A **segment x lead-time risk matrix** for operational targeting.
+            - TreeSHAP global, dependence, and local explanations.
+            - A 2015-2016 to 2017 temporal robustness check.
+            - A saved pipeline and metadata file that reproduce the notebook in the app.
+            """
+        )
+
+    section_label("WHAT CHANGED AND WHY")
+    changes = pd.DataFrame([
+        ("Added", "Cost-sensitive threshold analysis", "Makes the false-negative / false-positive trade-off explicit."),
+        ("Added", "Cumulative gains and lift", "Shows the value of prioritising a limited contact list."),
+        ("Added", "Bootstrap confidence intervals", "Separates a point estimate from sampling uncertainty."),
+        ("Added", "Segment x lead-time matrix", "Finds where risk concentrates beyond portfolio averages."),
+        ("Changed", "Dashboard palette", "Moved from navy blue to an obsidian-black, gold-accented console."),
+        ("Changed", "Documentation and role guidance", "Makes the project usable by technical and non-technical readers."),
+        ("Removed", "Dataset and virtual environment from the deliverable", "Keeps the repository small and reproducible."),
+        ("Retained", "Duplicate booking profiles", "Dropping them would remove 46% of cancellations and change the population."),
+    ], columns=["Type", "Change", "Why"])
+    st.dataframe(changes, width="stretch", hide_index=True)
+
+    section_label("BENEFITS AND GUARDRAILS")
+    st.markdown(
+        f"""
+        **Benefits.** The dashboard turns a model score into a prioritised workflow: it shows where risk
+        concentrates, how much of it a limited team can capture, how the threshold responds to business
+        costs, and which factors moved an individual score. The evidence is reproducible from the real CSV
+        and the saved pipeline.
+
+        **Guardrails.** The data is historical, observational, and limited to two hotels. The model does
+        not include inventory, competitor pricing, weather, or contact-centre data. Scores are not formally
+        calibrated. The threshold is a documented operating choice, not a universal optimum. Any
+        guest-facing action needs human review and a fair-treatment policy.
+
+        The full methodology, outputs, interpretation, and change log are in the repository's
+        [project guide]({REPOSITORY_URL}/blob/main/docs/PROJECT_GUIDE.md).
+        """
     )
     footer()
 
@@ -1468,6 +1833,8 @@ elif page == "About":
                size cap, then select the operating threshold on validation F1.
             7. Evaluate once on the untouched test set and run a 2015–2016 → 2017 temporal check.
             8. Explain global and local behaviour with TreeSHAP.
+            9. Translate the ranking into operational value with cost-sensitive thresholds,
+               cumulative gains/lift, bootstrap intervals, and a segment risk matrix.
             """
         )
 
@@ -1519,5 +1886,39 @@ streamlit run app.py""",
             """,
             unsafe_allow_html=True,
         )
+
+    section_label("WHAT WAS ADDED, CHANGED, OR REMOVED")
+    changes = pd.DataFrame([
+        ("Added", "Cost-sensitive threshold table", "Makes the missed-cancellation / false-alarm trade-off explicit."),
+        ("Added", "Cumulative gains and lift", "Shows how much cancellation risk a limited contact team can capture."),
+        ("Added", "Bootstrap confidence intervals", "Reports test metrics with sampling uncertainty."),
+        ("Added", "Segment x lead-time matrix", "Shows where risk concentrates across the two dimensions."),
+        ("Added", "Role-based user guide", "Turns model evidence into workflows for five audiences."),
+        ("Changed", "Obsidian-black interface", "Replaced the navy palette with a calmer, professional console."),
+        ("Changed", "Documentation and rationale", "Records methodology, outputs, interpretation, benefits, and limits."),
+        ("Removed", "Dataset and virtual environment from the deliverable", "Keeps the repository small and reproducible."),
+        ("Retained", "Duplicate booking profiles", "Removing them would drop 46% of cancellations and change the population."),
+    ], columns=["Type", "Change", "Why"])
+    st.dataframe(changes, width="stretch", hide_index=True)
+
+    section_label("BENEFITS")
+    st.markdown(
+        """
+        - **Operational focus:** the gains curve converts a ranking into a contact plan.
+        - **Transparent policy:** the cost table shows how the threshold should move with business costs.
+        - **Honest evidence:** grouped splitting, a one-time test set, bootstrap intervals, and a temporal
+          holdout reduce the risk of inflated claims.
+        - **Explainability:** SHAP supports a conversation about the drivers instead of a black-box verdict.
+        - **Reproducibility:** the saved pipeline contains every preprocessing step used by the app.
+        - **Small footprint:** the dataset and the 667 MB local virtual environment are not versioned.
+        """
+    )
+
+    st.markdown(
+        f"""
+        The complete methodology, output guide, change log, and role-based instructions are in the
+        [project guide]({REPOSITORY_URL}/blob/main/docs/PROJECT_GUIDE.md).
+        """
+    )
 
     footer()

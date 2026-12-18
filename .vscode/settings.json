@@ -1,0 +1,7 @@
+{
+  "files.watcherExclude": {
+    "**/.venv/**": true,
+    "**/data/**": true,
+    "**/__pycache__/**": true
+  }
+}

@@ -2,7 +2,10 @@
 setlocal
 cd /d "%~dp0"
 
-if not exist ".venv\Scripts\python.exe" (
+set "PYTHON=%~dp0.venv\Scripts\python.exe"
+if not exist "%PYTHON%" set "PYTHON=%USERPROFILE%\.venvs\hotel-cancellation-risk-manager\Scripts\python.exe"
+
+if not exist "%PYTHON%" (
     echo The project virtual environment was not found.
     echo Create it and install the dependencies first:
     echo     python -m venv .venv
@@ -10,4 +13,4 @@ if not exist ".venv\Scripts\python.exe" (
     exit /b 1
 )
 
-".venv\Scripts\python.exe" -m streamlit run app.py
+"%PYTHON%" -m streamlit run app.py
