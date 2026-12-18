@@ -1,0 +1,226 @@
+{
+  "generated_at_utc": "2026-12-18T08:31:56.748267+00:00",
+  "experiment_type": "offline randomized replay on untouched test set; not live guest traffic",
+  "design": {
+    "population": "untouched 20% test split (23,715 bookings)",
+    "policy_a": "model-ranked outreach: contact the highest-scoring bookings up to the budget",
+    "policy_b": "random outreach: uniform random contact list of the same size",
+    "outcome": "share of test-set cancellations among contacted bookings",
+    "random_replays": 5000,
+    "bootstrap_resamples": 2000,
+    "seed": 42,
+    "test_roc_auc_reproduced": 0.9238300204416425,
+    "observed_test_cancel_rate": 0.3725911870124394
+  },
+  "budgets": [
+    {
+      "budget": 0.05,
+      "bookings_contacted": 1186,
+      "cancellations_captured": 1186,
+      "capture_rate": 0.1342236306020824,
+      "precision": 1.0,
+      "lift_vs_random": 2.6844726120416476,
+      "random_mean_capture_rate": 0.04999049343594386,
+      "random_ci_low": 0.04640108646446356,
+      "random_ci_high": 0.0536441828881847,
+      "incremental_cancellations_vs_random_mean": 744.284,
+      "random_replay_p_value": 0.0001999600079984003
+    },
+    {
+      "budget": 0.1,
+      "bookings_contacted": 2372,
+      "cancellations_captured": 2372,
+      "capture_rate": 0.2684472612041648,
+      "precision": 1.0,
+      "lift_vs_random": 2.6844726120416476,
+      "random_mean_capture_rate": 0.10009751018560435,
+      "random_ci_low": 0.09517881394296061,
+      "random_ci_high": 0.10513807152557718,
+      "incremental_cancellations_vs_random_mean": 1487.5384,
+      "random_replay_p_value": 0.0001999600079984003
+    },
+    {
+      "budget": 0.15,
+      "bookings_contacted": 3558,
+      "cancellations_captured": 3534,
+      "capture_rate": 0.39995473064735176,
+      "precision": 0.9932546374367622,
+      "lift_vs_random": 2.666364870982345,
+      "random_mean_capture_rate": 0.1500895880488909,
+      "random_ci_low": 0.14418288818469896,
+      "random_ci_high": 0.15606609325486645,
+      "incremental_cancellations_vs_random_mean": 2207.8084,
+      "random_replay_p_value": 0.0001999600079984003
+    },
+    {
+      "budget": 0.2,
+      "bookings_contacted": 4743,
+      "cancellations_captured": 4512,
+      "capture_rate": 0.5106382978723404,
+      "precision": 0.9512966476913346,
+      "lift_vs_random": 2.553191489361702,
+      "random_mean_capture_rate": 0.200014735174287,
+      "random_ci_low": 0.19341330918967858,
+      "random_ci_high": 0.20676776822091444,
+      "incremental_cancellations_vs_random_mean": 2744.6697999999997,
+      "random_replay_p_value": 0.0001999600079984003
+    },
+    {
+      "budget": 0.25,
+      "bookings_contacted": 5929,
+      "cancellations_captured": 5371,
+      "capture_rate": 0.6078542326844726,
+      "precision": 0.9058863214707371,
+      "lift_vs_random": 2.4314169307378903,
+      "random_mean_capture_rate": 0.2499752150294251,
+      "random_ci_low": 0.24275690357627885,
+      "random_ci_high": 0.25712992304210047,
+      "incremental_cancellations_vs_random_mean": 3162.219,
+      "random_replay_p_value": 0.0001999600079984003
+    },
+    {
+      "budget": 0.3,
+      "bookings_contacted": 7115,
+      "cancellations_captured": 6102,
+      "capture_rate": 0.6905839746491625,
+      "precision": 0.8576247364722417,
+      "lift_vs_random": 2.3019465821638754,
+      "random_mean_capture_rate": 0.3000749660479855,
+      "random_ci_low": 0.2925531914893617,
+      "random_ci_high": 0.3076052512449072,
+      "incremental_cancellations_vs_random_mean": 3450.5376,
+      "random_replay_p_value": 0.0001999600079984003
+    },
+    {
+      "budget": 0.4,
+      "bookings_contacted": 9486,
+      "cancellations_captured": 7220,
+      "capture_rate": 0.8171118153010412,
+      "precision": 0.7611216529622602,
+      "lift_vs_random": 2.042779538252603,
+      "random_mean_capture_rate": 0.4000339520144862,
+      "random_ci_low": 0.39203259393390677,
+      "random_ci_high": 0.4079900407424174,
+      "incremental_cancellations_vs_random_mean": 3685.3,
+      "random_replay_p_value": 0.0001999600079984003
+    },
+    {
+      "budget": 0.5,
+      "bookings_contacted": 11858,
+      "cancellations_captured": 7977,
+      "capture_rate": 0.9027840651878678,
+      "precision": 0.6727104064766403,
+      "lift_vs_random": 1.8055681303757356,
+      "random_mean_capture_rate": 0.5000580353100952,
+      "random_ci_low": 0.49196468990493436,
+      "random_ci_high": 0.5081484834766863,
+      "incremental_cancellations_vs_random_mean": 3558.4871999999996,
+      "random_replay_p_value": 0.0001999600079984003
+    }
+  ],
+  "primary": {
+    "budget": 0.2,
+    "bookings_contacted": 4743,
+    "total_cancellations": 8836,
+    "model_cancellations_captured": 4512,
+    "model_capture_rate": 0.5106382978723404,
+    "model_bootstrap_ci_low": 0.5031943475127492,
+    "model_bootstrap_ci_high": 0.5176572379858358,
+    "random_expected_capture_rate": 0.200014735174287,
+    "random_95_interval_low": 0.19341330918967858,
+    "random_95_interval_high": 0.20676776822091444,
+    "absolute_lift_pp": 31.062356269805335,
+    "incremental_cancellations_vs_random_mean": 2744.6697999999997,
+    "random_replay_p_value": 0.0001999600079984003,
+    "random_replays": 5000,
+    "bootstrap_resamples": 2000
+  },
+  "power_analysis": {
+    "baseline_cancel_rate": 0.3725911870124394,
+    "design": "two-arm 1:1 randomized live pilot, two-sided two-proportion z-test, alpha 0.05, power 0.80",
+    "sample_size_table": [
+      {
+        "baseline_cancel_rate": 0.3725911870124394,
+        "target_cancel_rate": 0.36259118701243936,
+        "absolute_reduction_pp": 1.0,
+        "relative_reduction_pct": 2.6839067451335445,
+        "alpha": 0.05,
+        "power": 0.8,
+        "bookings_per_arm": 36634,
+        "total_bookings": 73268
+      },
+      {
+        "baseline_cancel_rate": 0.3725911870124394,
+        "target_cancel_rate": 0.35259118701243936,
+        "absolute_reduction_pp": 2.0,
+        "relative_reduction_pct": 5.367813490267089,
+        "alpha": 0.05,
+        "power": 0.8,
+        "bookings_per_arm": 9142,
+        "total_bookings": 18284
+      },
+      {
+        "baseline_cancel_rate": 0.3725911870124394,
+        "target_cancel_rate": 0.3425911870124394,
+        "absolute_reduction_pp": 3.0,
+        "relative_reduction_pct": 8.051720235400634,
+        "alpha": 0.05,
+        "power": 0.8,
+        "bookings_per_arm": 4055,
+        "total_bookings": 8110
+      },
+      {
+        "baseline_cancel_rate": 0.3725911870124394,
+        "target_cancel_rate": 0.3225911870124394,
+        "absolute_reduction_pp": 5.0,
+        "relative_reduction_pct": 13.419533725667723,
+        "alpha": 0.05,
+        "power": 0.8,
+        "bookings_per_arm": 1454,
+        "total_bookings": 2908
+      }
+    ],
+    "power_at_current_test_contact_count": [
+      {
+        "absolute_reduction_pp": 1.0,
+        "n_per_arm": 4743,
+        "power_at_budget_contact_count": 0.16967157454026816
+      },
+      {
+        "absolute_reduction_pp": 2.0,
+        "n_per_arm": 4743,
+        "power_at_budget_contact_count": 0.52184260508889
+      },
+      {
+        "absolute_reduction_pp": 3.0,
+        "n_per_arm": 4743,
+        "power_at_budget_contact_count": 0.8580281107063875
+      },
+      {
+        "absolute_reduction_pp": 5.0,
+        "n_per_arm": 4743,
+        "power_at_budget_contact_count": 0.9991184505117368
+      }
+    ]
+  },
+  "live_pilot": {
+    "status": "protocol ready; requires a hotel partner to run live guest traffic",
+    "protocol_doc": "docs/LIVE_PILOT_PROTOCOL.md",
+    "primary_endpoint": "cancellation rate (intention-to-treat)",
+    "secondary_endpoints": [
+      "cancellations captured per 100 outreach contacts",
+      "retention/conversion rate after contact",
+      "contact cost per retained booking"
+    ],
+    "guardrails": [
+      "No denial of service, punitive pricing, or automated cancellation decisions.",
+      "Human agents place all outreach; scripts are approved by hotel management.",
+      "Log every score, contact, outcome, and timestamp for audit and drift monitoring."
+    ]
+  },
+  "limitations": [
+    "The replay measures targeting efficiency, not the causal retention uplift of outreach.",
+    "The dataset is historical (2015-2017) and contains no intervention or contact-cost data.",
+    "A live pilot must measure retention uplift directly before claiming business impact."
+  ]
+}

@@ -5,10 +5,14 @@ the outputs, what changed, who should use it and how, and where the limits are.
 It is written for both technical and non-technical readers.
 
 - Repository: <https://github.com/OmarHanii-bit/Hotel-Cancellation-Risk-Manager>
+- Live dashboard: <https://hotel-cancellation-risk-manager-m7zhrkvpsgx9hsvdevkoes.streamlit.app/>
 - Notebook: `notebooks/hotel_cancellation_analysis.ipynb`
-- Dashboard: `app.py`
+- Dashboard: `app.py` (six pages)
 - Model artifact: `models/hotel_cancellation_pipeline.joblib`
 - Metadata: `models/model_metadata.json`
+- Monitoring report: `models/monitoring_report.json`
+- Monitoring guide: [`PRODUCTION_MONITORING.md`](PRODUCTION_MONITORING.md)
+- Live pilot protocol: [`LIVE_PILOT_PROTOCOL.md`](LIVE_PILOT_PROTOCOL.md)
 
 ---
 
@@ -135,7 +139,54 @@ Temporal holdout (train 2015-2016, test 2017): ROC-AUC 0.8686, F1 0.7056,
 recall 0.6518. The drop is the time-shift signal a production team should
 monitor.
 
-### 3.2 New classification evidence
+### 3.2 Production evidence
+
+**Probability calibration (validation-fit, test-scored).** Platt and isotonic
+calibrators were fit on the validation split only, compared by 5-fold
+out-of-fold Brier score, and the selected isotonic layer was scored once on the
+untouched test set:
+
+| Method | Validation CV Brier | Test Brier | Test log loss | Test ECE | Test ROC-AUC |
+|---|---:|---:|---:|---:|---:|
+| Raw | 0.10585 | 0.10868 | 0.33906 | 0.04033 | 0.92383 |
+| Platt | 0.10288 | 0.10676 | 0.32711 | 0.01733 | 0.92383 |
+| Isotonic (selected) | 0.10264 | 0.10649 | 0.32611 | 0.01438 | 0.92384 |
+
+At the saved raw threshold `0.38`, the calibrators map to `0.3918` (Platt) and
+`0.3965` (isotonic). Isotonic cuts ECE by about 64% while preserving ranking.
+The fitted calibrators and validation CV scores are saved in
+`models/risk_calibrator.joblib`.
+
+**Drift monitoring (training reference vs 2017 holdout).** PSI was computed for
+20 features (numeric quantile bins; categorical top-category shares) with bands
+stable `< 0.10`, watch `0.10-0.25`, alert `>= 0.25`. Result: **1 alert, 0 watch,
+19 stable**. The single alert is `arrival_date_month` PSI `3.419`, a
+calendar-coverage artifact because the 2017 holdout covers January-August while
+the reference includes all months; the next highest feature is `adr` at `0.0866`
+(stable). Score PSI is `0.0108` (stable); mean score moves `0.3699` → `0.3736`,
+alert share `38.9%` → `41.1%`, observed cancellation rate `37.26%` → `38.83%`.
+
+**Temporal performance and health status.** The 2017 temporal holdout lowers
+ROC-AUC by `0.0552` (alert threshold `0.04`), recall by `0.1509`, F1 by `0.0799`,
+and raises Brier by `0.0391`. The report therefore stores status **alert** with
+two findings (month PSI artifact; temporal performance drop) and explicit
+retraining triggers. This is an honest review trigger, not a claim that the
+model is production-ready without recalibration.
+
+**Randomized replay and power analysis.** On the untouched test set (23,715
+bookings, 8,836 cancellations), contacting the top 20% by model score (4,743
+bookings) captures `51.06%` of cancellations (bootstrap 95% CI `50.32%-51.77%`)
+versus `20.00%` expected under random contact (95% replay interval
+`19.34%-20.68%`), an absolute lift of `+31.06 pp` (`2.55x`; hypergeometric
+replay p-value `0.0002` from 5,000 allocations). The model also captures `13.4%`
+at 5% budget, `26.8%` at 10%, `69.1%` at 30%, and `90.3%` at 50%. A 1:1 live
+pilot at baseline `37.26%`, alpha `0.05`, power `0.80` needs `4,055` bookings per
+arm (`8,110` total) to detect a 3 pp reduction, `1,454` per arm for 5 pp, and
+`9,142` per arm for 2 pp. This measures targeting efficiency only; **live
+experimental validation has not been executed** and requires a hotel partner
+(see [`LIVE_PILOT_PROTOCOL.md`](LIVE_PILOT_PROTOCOL.md)).
+
+### 3.3 New classification evidence
 
 **Cost-sensitive thresholds (validation only).** The saved F1 threshold of 0.38
 is one policy, not a universal optimum. If a missed cancellation and a false
@@ -186,7 +237,7 @@ estimator constant shows that removing the five engineered features changes
 ROC-AUC from 0.8932 to 0.8931 and F1 from 0.7242 to 0.7240. The aggregates are
 kept for business readability, not because they lift a linear model.
 
-### 3.3 Figures and files
+### 3.4 Figures and files
 
 The notebook writes figures to `assets/`, including:
 
@@ -199,7 +250,13 @@ The notebook writes figures to `assets/`, including:
 - cumulative gains (`test_cumulative_gains.png`)
 - bootstrap confidence intervals (`test_metric_confidence_intervals.png`)
 
-The notebook also writes:
+The production scripts additionally write:
+
+- `models/monitoring_report.json` and `models/risk_calibrator.joblib`
+- `assets/production_monitoring.png` (calibration curve and PSI)
+- `reports/experiment_report.json` and `assets/experiment_replay.png`
+
+The notebook writes:
 
 - `models/hotel_cancellation_pipeline.joblib` - complete fitted pipeline,
   LZMA-compressed.
@@ -207,8 +264,8 @@ The notebook also writes:
   form options, dashboard aggregates, cost sensitivity, targeting value, and
   confidence intervals. No raw booking rows are embedded.
 
-The dashboard reads only these two artifacts. It never loads user-uploaded
-pickles, because `joblib.load` can execute arbitrary code.
+The dashboard reads these artifacts. It never loads user-uploaded pickles,
+because `joblib.load` can execute arbitrary code.
 
 ---
 
@@ -216,7 +273,10 @@ pickles, because `joblib.load` can execute arbitrary code.
 
 ### 4.1 The score
 
-- The score is an **estimated cancellation risk**, not a calibrated probability.
+- The score shown on Risk Prediction is an **estimated cancellation risk**
+  (raw model score), not a calibrated probability. The validation-fitted
+  isotonic layer is reported on the **Production** page and should be wired
+  into user-facing probabilities before probability claims.
 - The saved threshold is **0.38**. At or above it, the dashboard labels the
   booking **High risk**.
 - Medium risk runs from about 0.21 to 0.38; low risk is below about 0.21.
@@ -279,6 +339,10 @@ pickles, because `joblib.load` can execute arbitrary code.
 | Validation feature ablation | Shows engineered features add negligible linear-model lift (ROC-AUC 0.8932 vs 0.8931) |
 | Role-based User Guide page | Makes the dashboard usable by five distinct audiences |
 | Requirement-to-evidence map | Makes the classification brief auditable |
+| Production calibration layer | Converts raw ranking scores into calibrated risk and reports ECE/Brier on test |
+| Drift monitoring and health report | Detects feature/score/performance drift with explicit retraining triggers |
+| Randomized replay and power analysis | Quantifies outreach targeting lift and live-pilot sample size |
+| Production dashboard page | Makes calibration, drift, replay, and pilot readiness visible |
 | Obsidian-black design system | A calmer, more professional console than the previous navy theme |
 
 ### Changed
@@ -289,6 +353,7 @@ pickles, because `joblib.load` can execute arbitrary code.
 | Documentation expanded | Users need rationale, outputs, interpretation, benefits, and limits |
 | README repaired and restructured | Earlier edits had corrupted punctuation; the new version is clean and complete |
 | Launcher supports an external virtual environment | The 667 MB `.venv` was moved out of the project to fix the folder-size problem |
+| Pipeline repickled under scikit-learn 1.9.1 and version pinned | Fixes the Streamlit Community Cloud Python 3.14 unpickle crash; the public app is verified |
 
 ### Removed
 
@@ -305,15 +370,17 @@ pickles, because `joblib.load` can execute arbitrary code.
 - Outliers, after investigation. The forest is robust, and extreme values can be
   legitimate.
 - The 0.38 threshold, because it balances precision and recall better than 0.50.
-- Uncalibrated scores, clearly labelled, because calibration is a future
-  improvement rather than a hidden assumption.
+- Uncalibrated scores on the Risk Prediction page, clearly labelled. The
+  validation-fitted calibration layer is now produced and reported on the
+  Production page; wiring it into the live prediction form remains the next
+  integration step.
 
 ### Footprint outcome
 
 The 667 MB `.venv` was moved outside the project. Tracked files total about
-**19 MB** and the GitHub repository reported about **18.6 MB** before the final
-commit, comfortably under the 50 MB constraint. The local folder still holds the
-ignored 17.3 MB CSV and the Git object history.
+**20 MB** and the GitHub repository reported about **18.6 MB** before the final
+commits, comfortably under the 50 MB constraint. The local folder still holds
+the ignored 17.3 MB CSV and the Git object history.
 
 ---
 
@@ -330,6 +397,9 @@ ignored 17.3 MB CSV and the Git object history.
   imputation, scaling, encoding, and the classifier.
 - **Small footprint:** the dataset and the 667 MB virtual environment are not
   versioned.
+- **Production readiness evidence:** calibration, PSI drift, a health report
+  with retraining triggers, and a randomized replay with power analysis show
+  what to monitor before a live pilot.
 - **Audience fit:** the notebook serves analysts and instructors; the dashboard
   serves operators and managers.
 
@@ -403,17 +473,45 @@ transfer its coefficients or threshold to another market without validation.
 2. Review validation versus untouched-test metrics, calibration, and the
    bootstrap intervals.
 3. Inspect the cost-sensitive threshold table and the cumulative gains curve.
-4. Check the 2015-2016 to 2017 temporal holdout and the SHAP dependence plots.
-5. Before a pilot, define drift monitors, a recalibration cadence, and a rollback
-   rule.
+4. Check the 2015-2016 to 2017 temporal holdout, calibration layer, PSI drift
+   report, and the SHAP dependence plots.
+5. Open **Production** for calibration diagnostics, drift findings, retraining
+   triggers, and randomized replay results.
+6. Before a pilot, review the live-pilot protocol, endpoints, power analysis,
+   and rollback rule in
+   [`LIVE_PILOT_PROTOCOL.md`](LIVE_PILOT_PROTOCOL.md).
 
 **Decision supported:** whether the evidence supports a controlled pilot, and
 what to monitor once it starts.
 
-**Guardrail:** the probabilities are not formally calibrated. Track Brier score
-and reliability. A random-split score is not a production guarantee.
+**Guardrail:** the raw Risk Prediction score is not a formally calibrated
+probability; use the reported isotonic layer and track Brier score, ECE, and
+reliability. The 2017 temporal gap triggers recalibration review. A random-split
+score is not a production guarantee.
 
-### 7.5 Student or instructor
+### 7.5 Operations or MLOps analyst
+
+**Question:** is the model still healthy, and when should we retrain or roll
+back?
+
+1. Run `python scripts/run_monitoring.py --fail-on-alert` on a scheduled cadence
+   against recent resolved bookings (the current report status is **alert**:
+   temporal ROC-AUC drop `0.0552`, recall drop `0.1509`).
+2. Open **Production** to review calibration metrics, PSI drift, findings, and
+   retraining triggers.
+3. Recompare equal calendar windows before paging on the month PSI artifact;
+   compare against recent resolved cohorts for genuine behaviour change.
+4. Re-run `python scripts/run_experiment.py` if budgets or contact capacity
+   change, and size any live pilot from the partner's own baseline rate.
+
+**Decision supported:** monitoring cadence, recalibration/retraining, rollback,
+and pilot sizing.
+
+**Guardrail:** the monitoring report is based on one historical holdout, not
+continuous telemetry. Alerting thresholds are heuristics that should be tuned
+with the hotel's monitoring history.
+
+### 7.6 Student or instructor
 
 **Question:** how do I read this as a complete classification project?
 
@@ -430,7 +528,7 @@ classification project with honest evaluation and a deployed interface.
 **Guardrail:** do not report the test metrics as universal performance. The
 temporal gap and the two-hotel sample are part of the result.
 
-### 7.6 Executive or non-technical stakeholder
+### 7.7 Executive or non-technical stakeholder
 
 **Question:** what does the model add, and what should I not conclude?
 
@@ -453,14 +551,19 @@ temporal and calibration evidence matters.
 - Historical data from 2015-2017 and two Portuguese hotels; external validity is
   limited.
 - Observational associations, not causal effects.
-- Random forest scores are not formally calibrated probabilities.
+- Raw Risk Prediction scores are not formally calibrated probabilities; the
+  validation-fitted isotonic layer is reported on Production and should be
+  integrated before probability claims.
 - No inventory, competitor pricing, weather, or contact-centre data.
 - The threshold is a documented operating choice, not a universal optimum.
 - Exact duplicate profiles are retained and grouped; repeated patterns can still
   influence the forest.
 - The model does not include booking-pace or as-of-date snapshot features.
-- A production system needs drift monitoring, recalibration, and a human in the
-  loop.
+- The 2017 temporal holdout drops ROC-AUC by `0.0552` and recall by `0.1509`;
+  weekly monitoring, recalibration, and a human in the loop are required.
+- The randomized replay measures targeting efficiency on historical data, not
+  causal retention uplift. A live randomized field pilot has not been executed
+  and requires a hotel partner.
 
 The score must not be used to deny service or penalise an individual guest. It is
 a decision-support estimate for a human process.
@@ -483,6 +586,21 @@ python -m jupyter nbconvert --to notebook --execute --inplace ^
 
 On macOS/Linux, use `source .venv/bin/activate` and `\` line continuation.
 
+### Production monitoring and experiment replication
+
+```bash
+# Requires data/hotel_bookings.csv
+python scripts/run_monitoring.py --fail-on-alert
+python scripts/run_experiment.py
+```
+
+The monitoring command writes `models/monitoring_report.json`,
+`models/risk_calibrator.joblib`, and `assets/production_monitoring.png`. The
+experiment command writes `reports/experiment_report.json` and
+`assets/experiment_replay.png`. See
+[`docs/PRODUCTION_MONITORING.md`](PRODUCTION_MONITORING.md) and
+[`docs/LIVE_PILOT_PROTOCOL.md`](LIVE_PILOT_PROTOCOL.md).
+
 ### Dashboard
 
 ```bash
@@ -495,16 +613,19 @@ Windows users can also run `run_app.bat`. The launcher checks the project
 
 ### Public deployment
 
-The dashboard needs only `app.py`, `src/`, `models/`, `assets/`, and
-`.streamlit/`. It does **not** need the Kaggle CSV to run.
+The dashboard needs only `app.py`, `src/`, `models/`, `reports/`, `assets/`,
+and `.streamlit/`. It does **not** need the Kaggle CSV to run.
+
+The verified public app is:
+<https://hotel-cancellation-risk-manager-m7zhrkvpsgx9hsvdevkoes.streamlit.app/>
 
 For a permanent public deployment, use Streamlit Community Cloud:
 
 1. Push the repository to GitHub.
 2. Sign in to <https://share.streamlit.io> with GitHub.
 3. Create an app from the repository, branch `main`, entry point `app.py`.
-4. Deploy. The committed model and metadata are enough; no dataset upload is
-   required.
+4. Deploy. `requirements.txt` pins `scikit-learn==1.9.1` to match the saved
+   pipeline pickled under that version; no dataset upload is required.
 
 A temporary public tunnel can be used for a live demo, but it stays online only
 while the local Streamlit server and tunnel process are running.
@@ -515,18 +636,26 @@ while the local Streamlit server and tunnel process are running.
 
 ```text
 Hotel-Cancellation-Risk-Manager/
-|-- app.py                         # Streamlit dashboard
+|-- app.py                         # Streamlit dashboard (six pages)
 |-- run_app.bat                    # Windows launcher
 |-- notebooks/
 |   `-- hotel_cancellation_analysis.ipynb
 |-- src/
 |   |-- __init__.py
-|   `-- preprocessing.py           # shared feature engineering + pipeline
-|-- models/                        # generated pipeline and metadata
-|-- assets/                        # generated EDA, model, SHAP figures
+|   |-- preprocessing.py           # shared feature engineering + pipeline
+|   |-- monitoring.py              # calibration, PSI drift, health report
+|   `-- experiment.py              # randomized replay + power analysis
+|-- scripts/
+|   |-- run_monitoring.py          # CLI for calibration + drift monitoring
+|   `-- run_experiment.py          # CLI for randomized replay experiment
+|-- models/                        # pipeline, metadata, monitoring, calibrator
+|-- reports/                       # experiment replay report
+|-- assets/                        # generated EDA, model, SHAP, production figures
 |   `-- screenshots/               # real dashboard captures
 |-- docs/
 |   |-- PROJECT_GUIDE.md           # this guide
+|   |-- PRODUCTION_MONITORING.md   # calibration, drift, retraining triggers
+|   |-- LIVE_PILOT_PROTOCOL.md     # live experiment design, power, guardrails
 |   `-- DEPLOYMENT.md              # permanent and temporary hosting steps
 |-- data/                          # local dataset, ignored by Git
 |-- .streamlit/config.toml         # obsidian theme
@@ -552,8 +681,13 @@ Hotel-Cancellation-Risk-Manager/
 - [x] Multicollinearity (VIF) and feature ablation checked.
 - [x] Temporal holdout.
 - [x] Global and local SHAP.
+- [x] Validation-fitted probability calibration (raw vs Platt vs isotonic).
+- [x] Feature/score PSI drift monitoring and health report with retraining triggers.
+- [x] Offline randomized outreach replay with bootstrap intervals and power analysis.
+- [ ] Live randomized field pilot (protocol ready; pending a hotel partner).
 - [x] Saved pipeline and metadata with reload test.
-- [x] Working dashboard with role-based guidance.
+- [x] Working six-page dashboard with role-based guidance.
+- [x] Streamlit Cloud deployment verified live (scikit-learn 1.9.1 pin).
 - [x] Repository footprint under 50 MB.
 
 ---
@@ -574,14 +708,16 @@ A small gap is normal. The larger drop in the 2017 temporal check is the more
 important signal: booking behaviour changes over time.
 
 **Are the probabilities calibrated?**
-Not formally. The scores rank risk well, but they should be described as
-estimated risk. Brier score and a reliability curve are reported; calibration is
-a future improvement.
+Not on the Risk Prediction page - those raw scores should be described as
+estimated risk. A validation-fitted isotonic calibrator is produced and
+reported on the Production page (test ECE `0.0144` vs raw `0.0403`); wire it
+into user-facing probabilities before claiming calibrated risk.
 
 **Can I use this for another hotel?**
 Not without validation. The model covers two Portuguese hotels from 2015-2017.
 Retrain and recalibrate on the target property before making decisions.
 
 **Why does the dashboard not need the CSV?**
-The saved pipeline and metadata contain everything needed for inference. The CSV
-is only needed to reproduce training.
+The saved pipeline, metadata, and generated monitoring/experiment reports
+contain everything needed to display the dashboard. The CSV is only needed to
+reproduce training, monitoring, and the offline experiment.

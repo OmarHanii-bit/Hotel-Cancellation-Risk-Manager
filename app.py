@@ -62,6 +62,8 @@ from src.preprocessing import (  # noqa: E402
 
 MODEL_PATH = PROJECT_ROOT / "models" / "hotel_cancellation_pipeline.joblib"
 METADATA_PATH = PROJECT_ROOT / "models" / "model_metadata.json"
+MONITORING_PATH = PROJECT_ROOT / "models" / "monitoring_report.json"
+EXPERIMENT_PATH = PROJECT_ROOT / "reports" / "experiment_report.json"
 ASSETS_DIR = PROJECT_ROOT / "assets"
 REPOSITORY_URL = "https://github.com/OmarHanii-bit/Hotel-Cancellation-Risk-Manager"
 DATASET_URL = "https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand"
@@ -465,6 +467,16 @@ def load_explainer():
     return shap.TreeExplainer(model.named_steps["model"])
 
 
+def load_report(path: Path):
+    """Read a monitoring or experiment report, returning None when absent."""
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
 def fmt_pct(value) -> str:
     try:
         return f"{float(value):.1%}"
@@ -606,6 +618,13 @@ validation = metadata.get("validation_comparison", [])
 threshold = float(metadata.get("model", {}).get("threshold", 0.5))
 form_options = metadata.get("form_options", {})
 numeric_ranges = metadata.get("numeric_ranges", {})
+monitoring = load_report(MONITORING_PATH)
+experiment = load_report(EXPERIMENT_PATH)
+monitor_line = (
+    f'Monitoring <span style="color:#C9A86A;">{str(monitoring.get("status", "unknown")).upper()}</span><br>'
+    if monitoring
+    else ""
+)
 
 # ---------------------------------------------------------------------------
 # Sidebar
@@ -621,7 +640,7 @@ with st.sidebar:
     st.markdown('<div class="sidebar-rule"></div>', unsafe_allow_html=True)
     page = st.radio(
         "Navigation",
-        ["Overview", "Risk Prediction", "Model Insights", "User Guide", "About"],
+        ["Overview", "Risk Prediction", "Model Insights", "Production", "User Guide", "About"],
         label_visibility="collapsed",
         key="page_navigation",
     )
@@ -632,7 +651,8 @@ with st.sidebar:
             <strong style="color:#F4F1E8;">Model status</strong><br>
             {metadata.get("model", {}).get("selected", "Random Forest")}<br>
             Test ROC-AUC <span style="color:#C9A86A;">{fmt_num(final_metrics.get("roc_auc"))}</span><br>
-            Operating threshold <span style="color:#C9A86A;">{threshold:.2f}</span>
+            Operating threshold <span style="color:#C9A86A;">{threshold:.2f}</span><br>
+            {monitor_line}
         </div>
         """,
         unsafe_allow_html=True,
@@ -1589,9 +1609,10 @@ elif page == "Model Insights":
     st.markdown(
         """
         <div class="callout">
-            <strong>Reliability note.</strong> The random forest's scores rank risk well but are not formally
-            calibrated probabilities. The dashboard labels them as estimates and reports Brier score and a
-            reliability curve in the notebook. Recalibrate and monitor drift before production use.
+            <strong>Reliability note.</strong> The raw random-forest score ranks risk well but is not
+            formally calibrated. The <strong>Production</strong> page reports a validation-fitted
+            calibration layer with Brier score, log loss, and ECE on the test set. Recalibrate and
+            monitor drift before production use.
         </div>
         """,
         unsafe_allow_html=True,
@@ -1599,12 +1620,420 @@ elif page == "Model Insights":
     footer()
 
 # ---------------------------------------------------------------------------
+# Production readiness
+# ---------------------------------------------------------------------------
+elif page == "Production":
+    page_header(
+        "PRODUCTION READINESS",
+        "Calibrated, monitored, and experimentally tested.",
+        "A validation-fitted calibration layer, population-stability drift checks against the 2017 "
+        "holdout, and an offline randomized replay with power analysis. The app still serves the saved "
+        "ranking model; this page shows how it would be operated and audited.",
+    )
+
+    if monitoring is None and experiment is None:
+        st.info(
+            "Production reports have not been generated yet. Run the two monitoring scripts with "
+            "data/hotel_bookings.csv available."
+        )
+        st.code(
+            "python scripts/run_monitoring.py --fail-on-alert\npython scripts/run_experiment.py",
+            language="bash",
+        )
+        footer()
+    else:
+        cal = (monitoring or {}).get("calibration", {})
+        cal_rows_by_method = {
+            row.get("method"): row for row in cal.get("test", []) if row.get("method")
+        }
+        selected_calibrator = cal.get("selected_method")
+        selected_cal_row = cal_rows_by_method.get(selected_calibrator, {})
+        drift = (monitoring or {}).get("drift", {})
+        score_drift = drift.get("score", {})
+        drift_counts = drift.get("counts", {})
+        temporal = (monitoring or {}).get("temporal_performance", {})
+        temporal_metrics = temporal.get("temporal_metrics", {})
+        temporal_deltas = temporal.get("deltas", {})
+        primary = (experiment or {}).get("primary", {})
+        status = str((monitoring or {}).get("status", "unknown")).upper()
+        status_accent = (
+            "#2A9D8F" if status == "STABLE" else "#E76F51" if status == "ALERT" else "#C9A86A"
+        )
+
+        kpi_grid([
+            (
+                "Monitoring status",
+                status if monitoring else "—",
+                "overall health",
+                status_accent,
+            ),
+            (
+                "Selected calibrator",
+                str(selected_calibrator or "—").title(),
+                "lowest validation CV Brier",
+                "#C9A86A",
+            ),
+            (
+                "Test ECE (selected)",
+                fmt_num(selected_cal_row.get("ece")),
+                f"Brier {fmt_num(selected_cal_row.get('brier'))}",
+                "#2A9D8F",
+            ),
+            (
+                "Score drift PSI",
+                fmt_num(score_drift.get("psi")),
+                str(score_drift.get("status", "unknown")).upper(),
+                "#C9A86A",
+            ),
+            (
+                "Replay lift @20%",
+                f"+{fmt_num(primary.get('absolute_lift_pp'), 1)} pp",
+                f"vs random outreach",
+                "#E76F51",
+            ),
+        ])
+
+        # --- Calibration ---
+        section_label("CALIBRATION")
+        st.markdown(
+            """
+            Calibration maps raw model scores to probabilities that match observed cancellation
+            frequencies. Three options are compared on the validation split with 5-fold out-of-fold
+            Brier score: raw scores, Platt scaling (logistic regression on the score log-odds), and
+            isotonic regression. The best validation method is then scored once on the untouched test
+            set. The threshold row reports the calibrated probability that corresponds to the saved
+            raw operating threshold.
+            """
+        )
+        if cal_rows_by_method:
+            cal_view = pd.DataFrame([
+                {
+                    "Method": row.get("method", "").title(),
+                    "Operating threshold": row.get("operating_threshold"),
+                    "Brier": row.get("brier"),
+                    "Log loss": row.get("log_loss"),
+                    "ECE": row.get("ece"),
+                    "Calibration slope": row.get("calibration_slope"),
+                    "Calibration intercept": row.get("calibration_intercept"),
+                    "Mean predicted": row.get("mean_predicted"),
+                    "Observed rate": row.get("observed_rate"),
+                }
+                for row in cal.get("test", [])
+            ])
+            st.dataframe(
+                cal_view.style.format({
+                    "Operating threshold": "{:.3f}",
+                    "Brier": "{:.4f}",
+                    "Log loss": "{:.4f}",
+                    "ECE": "{:.4f}",
+                    "Calibration slope": "{:.3f}",
+                    "Calibration intercept": "{:.3f}",
+                    "Mean predicted": "{:.3f}",
+                    "Observed rate": "{:.3f}",
+                }),
+                width="stretch",
+                hide_index=True,
+            )
+            cv_brier = cal.get("cv_brier_on_validation", {})
+            if cv_brier:
+                st.caption(
+                    "Validation CV Brier: "
+                    + " · ".join(f"{name} {fmt_num(value, 4)}" for name, value in cv_brier.items())
+                    + ". Selection never used the test set."
+                )
+        else:
+            st.info("Run scripts/run_monitoring.py to generate the calibration table.")
+
+        if (ASSETS_DIR / "production_monitoring.png").exists():
+            st.image(ASSETS_DIR / "production_monitoring.png", width="stretch")
+            st.caption(
+                "Left: reliability curves on the test set for raw, Platt, and isotonic scores. "
+                "Right: feature-level population stability index between training rows and the 2017 holdout."
+            )
+
+        if monitoring:
+            calibrated_at_threshold = cal.get("calibrated_probability_at_raw_threshold", {})
+            st.markdown(
+                f"""
+                <div class="callout">
+                    <strong>Selected calibrator:</strong> {str(selected_calibrator).title()},
+                    chosen by lowest out-of-fold validation Brier. At the raw threshold
+                    <strong>{threshold:.2f}</strong>, the calibrated probability is
+                    <strong>{fmt_num(calibrated_at_threshold.get("platt"), 3)}</strong> (Platt) and
+                    <strong>{fmt_num(calibrated_at_threshold.get("isotonic"), 3)}</strong> (isotonic).
+                    Calibrated scores improve probability interpretation; the ranking metric ROC-AUC is
+                    unchanged by any monotone calibration.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        # --- Drift monitoring ---
+        section_label("DRIFT MONITORING")
+        st.markdown(
+            """
+            Population Stability Index (PSI) compares each monitored feature distribution in the
+            reference training partition with the 2017 arrival-year holdout. PSI below 0.10 is stable,
+            0.10-0.25 is watch, and 0.25 or above is an alert. Score drift compares the saved model's
+            scores on validation bookings with its scores on 2017 bookings.
+            """
+        )
+        if score_drift:
+            kpi_grid([
+                (
+                    "Score PSI",
+                    fmt_num(score_drift.get("psi")),
+                    str(score_drift.get("status", "unknown")).upper(),
+                    "#C9A86A",
+                ),
+                (
+                    "Mean score: validation → 2017",
+                    f"{fmt_num(score_drift.get('reference_mean_score'))} → "
+                    f"{fmt_num(score_drift.get('current_mean_score'))}",
+                    "saved model",
+                    "#8C9BA8",
+                ),
+                (
+                    "Alert share: validation → 2017",
+                    f"{fmt_pct(score_drift.get('reference_alert_share'))} → "
+                    f"{fmt_pct(score_drift.get('current_alert_share'))}",
+                    f"score >= {threshold:.2f}",
+                    "#C9A86A",
+                ),
+                (
+                    "Observed cancellation rate change",
+                    f"{score_drift.get('raw_rate_change_pp', 0):+.1f} pp",
+                    f"{fmt_pct(score_drift.get('reference_cancel_rate'))} → "
+                    f"{fmt_pct(score_drift.get('current_cancel_rate'))}",
+                    "#E76F51",
+                ),
+                (
+                    "Temporal ROC-AUC drop",
+                    fmt_num(temporal_deltas.get("roc_auc_drop"), 4),
+                    f"2017 AUC {fmt_num(temporal_metrics.get('roc_auc'))}",
+                    "#E76F51",
+                ),
+            ])
+            drift_view_rows = drift.get("features", [])[:12]
+            if drift_view_rows:
+                drift_view = pd.DataFrame([
+                    {
+                        "Feature": row.get("feature"),
+                        "Type": row.get("kind"),
+                        "PSI": row.get("psi"),
+                        "Status": str(row.get("status", "")).upper(),
+                        "Reference": (
+                            row.get("reference_mean")
+                            if "reference_mean" in row
+                            else row.get("reference_top_share")
+                        ),
+                        "Current": (
+                            row.get("current_mean")
+                            if "current_mean" in row
+                            else row.get("current_top_share")
+                        ),
+                    }
+                    for row in drift_view_rows
+                ])
+                st.dataframe(
+                    drift_view.style.format({
+                        "PSI": "{:.3f}", "Reference": "{:.3f}", "Current": "{:.3f}",
+                    }),
+                    width="stretch",
+                    hide_index=True,
+                )
+                st.caption(
+                    f"Feature drift counts: {drift_counts.get('alert', 0)} alert · "
+                    f"{drift_counts.get('watch', 0)} watch · {drift_counts.get('stable', 0)} stable. "
+                    "Numeric rows compare means; categorical rows compare the most common category share."
+                )
+        findings = (monitoring or {}).get("findings", [])
+        if findings:
+            st.markdown("**Triggered findings**")
+            for finding in findings:
+                st.markdown(
+                    f"- **{str(finding.get('level', '')).upper()}** · {finding.get('area', '')}: "
+                    f"{finding.get('message', '')}"
+                )
+        elif monitoring:
+            st.success("No monitoring threshold was triggered on the 2017 holdout.")
+        triggers = (monitoring or {}).get("retraining_triggers", [])
+        if triggers:
+            with st.expander("Retraining and recalibration triggers"):
+                st.markdown("\n".join(f"- {trigger}" for trigger in triggers))
+
+        # --- Randomized replay ---
+        section_label("RANDOMIZED REPLAY")
+        st.markdown(
+            """
+            A randomized replay measures targeting efficiency without live guest traffic. On the
+            untouched test set, the saved model ranks bookings and contacts the highest-risk share up
+            to a fixed budget; a random policy contacts the same number of uniformly drawn bookings.
+            Random allocation is replayed 5,000 times and the primary-budget capture rate is
+            bootstrapped over 2,000 test resamples. This is a targeting estimate, not proof of the
+            causal retention effect of contacting a guest.
+            """
+        )
+        if primary:
+            kpi_grid([
+                (
+                    "Model capture @20% budget",
+                    fmt_pct(primary.get("model_capture_rate")),
+                    f"{fmt_int(primary.get('bookings_contacted'))} bookings contacted",
+                    "#C9A86A",
+                ),
+                (
+                    "Random capture @20%",
+                    fmt_pct(primary.get("random_expected_capture_rate")),
+                    f"95% replay interval {fmt_pct(primary.get('random_95_interval_low'))}–"
+                    f"{fmt_pct(primary.get('random_95_interval_high'))}",
+                    "#8C9BA8",
+                ),
+                (
+                    "Absolute lift",
+                    f"+{fmt_num(primary.get('absolute_lift_pp'), 1)} pp",
+                    f"p = {fmt_num(primary.get('random_replay_p_value'), 4)}",
+                    "#2A9D8F",
+                ),
+                (
+                    "Extra cancellations captured",
+                    fmt_num(primary.get("incremental_cancellations_vs_random_mean"), 1),
+                    f"of {fmt_int(primary.get('total_cancellations'))} test cancellations",
+                    "#E76F51",
+                ),
+                (
+                    "Model bootstrap 95% CI",
+                    f"{fmt_pct(primary.get('model_bootstrap_ci_low'))}–"
+                    f"{fmt_pct(primary.get('model_bootstrap_ci_high'))}",
+                    "2,000 resamples",
+                    "#C9A86A",
+                ),
+            ])
+        if (ASSETS_DIR / "experiment_replay.png").exists():
+            st.image(ASSETS_DIR / "experiment_replay.png", width="stretch")
+            st.caption(
+                "Left: share of cancellations captured as the contact budget grows. Right: primary "
+                "20%-budget comparison of model-ranked and random outreach."
+            )
+        budgets = (experiment or {}).get("budgets", [])
+        if budgets:
+            budget_view = pd.DataFrame([
+                {
+                    "Contacted": row.get("budget"),
+                    "Bookings": row.get("bookings_contacted"),
+                    "Model capture": row.get("capture_rate"),
+                    "Random mean": row.get("random_mean_capture_rate"),
+                    "Lift (x)": row.get("lift_vs_random"),
+                    "Incremental captures": row.get("incremental_cancellations_vs_random_mean"),
+                    "Replay p-value": row.get("random_replay_p_value"),
+                }
+                for row in budgets
+            ])
+            st.dataframe(
+                budget_view.style.format({
+                    "Contacted": "{:.0%}",
+                    "Bookings": "{:,}",
+                    "Model capture": "{:.1%}",
+                    "Random mean": "{:.1%}",
+                    "Lift (x)": "{:.2f}",
+                    "Incremental captures": "{:+.1f}",
+                    "Replay p-value": "{:.4f}",
+                }),
+                width="stretch",
+                hide_index=True,
+            )
+
+        # --- Power and live pilot ---
+        section_label("POWER ANALYSIS AND LIVE PILOT PROTOCOL")
+        power = (experiment or {}).get("power_analysis", {})
+        if power:
+            st.markdown(
+                f"Offline replay baseline cancellation rate: "
+                f"**{fmt_pct(power.get('baseline_cancel_rate'))}**. "
+                "Minimum per-arm sample size for a 1:1 two-arm live pilot "
+                "(two-sided two-proportion z-test, alpha 0.05, power 0.80):"
+            )
+            sample_table = power.get("sample_size_table", [])
+            if sample_table:
+                sample_view = pd.DataFrame([
+                    {
+                        "Absolute reduction": row.get("absolute_reduction_pp") / 100,
+                        "Relative reduction": row.get("relative_reduction_pct") / 100,
+                        "Bookings per arm": row.get("bookings_per_arm"),
+                        "Total bookings": row.get("total_bookings"),
+                    }
+                    for row in sample_table
+                ])
+                st.dataframe(
+                    sample_view.style.format({
+                        "Absolute reduction": "{:.1%}",
+                        "Relative reduction": "{:.1%}",
+                        "Bookings per arm": "{:,}",
+                        "Total bookings": "{:,}",
+                    }),
+                    width="stretch",
+                    hide_index=True,
+                )
+            fixed_power = power.get("power_at_current_test_contact_count", [])
+            if fixed_power:
+                st.markdown(
+                    "Achieved power if a live pilot had the same per-arm size as the "
+                    "20%-budget test contact count:"
+                )
+                fixed_view = pd.DataFrame([
+                    {
+                        "Absolute reduction": row.get("absolute_reduction_pp") / 100,
+                        "Achieved power": row.get("power_at_budget_contact_count"),
+                    }
+                    for row in fixed_power
+                ])
+                st.dataframe(
+                    fixed_view.style.format({
+                        "Absolute reduction": "{:.1%}",
+                        "Achieved power": "{:.1%}",
+                    }),
+                    width="stretch",
+                    hide_index=True,
+                )
+        live_protocol_url = f"{REPOSITORY_URL}/blob/main/docs/LIVE_PILOT_PROTOCOL.md"
+        st.markdown(
+            f"""
+            <div class="callout">
+                <strong>Live pilot status:</strong> protocol and power analysis are ready; a live
+                guest-traffic experiment requires a hotel partner and cannot be executed on this
+                historical dataset. Endpoints, randomisation, guardrails, and analysis rules are in
+                the <a href="{live_protocol_url}" target="_blank" style="color:#C9A86A;">live pilot
+                protocol</a>.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        section_label("REPRODUCE THE PRODUCTION CHECKS")
+        st.code(
+            "python scripts/run_monitoring.py --fail-on-alert\npython scripts/run_experiment.py",
+            language="bash",
+        )
+        st.caption(
+            "Both scripts read data/hotel_bookings.csv, the saved model pipeline, and metadata; they "
+            "write models/monitoring_report.json, models/risk_calibrator.joblib, "
+            "reports/experiment_report.json, and the monitoring/replay figures."
+        )
+        st.markdown(
+            f"""
+            Methods, thresholds, and interpretation are documented in the
+            [production monitoring guide]({REPOSITORY_URL}/blob/main/docs/PRODUCTION_MONITORING.md).
+            """
+        )
+        footer()
+
+# ---------------------------------------------------------------------------
 # User guide
 # ---------------------------------------------------------------------------
 elif page == "User Guide":
     page_header(
         "ROLE-BASED PLAYBOOK",
-        "One dashboard. Five ways to use it.",
+        "One dashboard. Six ways to use it.",
         "Start with the decision you need to make, then use the page and evidence that fits your role. "
         "The model is a decision-support tool, not an automatic verdict on a guest.",
     )
@@ -1689,13 +2118,38 @@ elif page == "User Guide":
             2. Review validation versus untouched-test metrics, calibration, and the bootstrap intervals.
             3. Inspect the cost-sensitive threshold table and the cumulative gains curve.
             4. Check the 2015-2016 to 2017 temporal holdout and the SHAP dependence plots.
-            5. Before a pilot, define drift monitors, a recalibration cadence, and a rollback rule.
+            5. Open **Production** to review the validation-fitted calibrator, PSI drift on the 2017
+               holdout, the randomized replay, and the retraining triggers.
 
             **Decision supported:** whether the evidence is strong enough for a controlled pilot, and what
             to monitor once it starts.
 
-            **Guardrail:** the probabilities are not formally calibrated; Brier score and reliability should
-            be tracked. A random-split score is not a production guarantee.
+            **Guardrail:** raw forest scores are not calibrated probabilities. Use the calibration table
+            and ECE on the Production page, and treat a random-split score as a ranking estimate rather
+            than a production guarantee.
+            """
+        )
+
+    with st.expander("Operations or MLOps analyst - is the model still healthy?"):
+        st.markdown(
+            f"""
+            **Start here:** Production.
+
+            1. Check the overall monitoring status and the score-drift PSI between validation and 2017.
+            2. Review feature PSI counts and the highest-drift features against the watch (0.10) and
+               alert (0.25) thresholds.
+            3. Compare the selected calibrator's reliability, Brier score, log loss, and ECE on the test
+               set. Refit calibration when recent resolved bookings show drift.
+            4. Read the randomized replay and power analysis before proposing any outreach pilot; use
+               the live pilot protocol for endpoints and guardrails.
+            5. Wire `python scripts/run_monitoring.py --fail-on-alert` into a scheduled job and record
+               every score, contact, and outcome.
+
+            **Decision supported:** whether the model needs recalibration, retraining, or rollback, and
+            whether a live pilot is adequately powered.
+
+            **Guardrail:** the 2017 holdout shows temporal degradation. Weekly PSI and performance checks
+            are the minimum; the offline replay does not measure causal retention uplift.
             """
         )
 
@@ -1749,6 +2203,13 @@ elif page == "User Guide":
             - TreeSHAP global, dependence, and local explanations.
             - A 2015-2016 to 2017 temporal robustness check.
             - A saved pipeline and metadata file that reproduce the notebook in the app.
+            """
+        )
+        st.markdown(
+            """
+            - Validation-fitted **Platt and isotonic calibration** with Brier, log loss, and ECE evidence.
+            - **PSI drift monitoring** and a health report with retraining triggers.
+            - An **offline randomized replay**, bootstrap uncertainty, and power analysis for a live pilot.
             """
         )
 
@@ -1835,6 +2296,9 @@ elif page == "About":
             8. Explain global and local behaviour with TreeSHAP.
             9. Translate the ranking into operational value with cost-sensitive thresholds,
                cumulative gains/lift, bootstrap intervals, and a segment risk matrix.
+            10. Fit probability calibration on validation data, monitor PSI and temporal drift on
+                the 2017 holdout, and replay model-ranked versus random outreach with a power analysis
+                for a future live pilot.
             """
         )
 
@@ -1850,6 +2314,10 @@ elif page == "About":
             ("Test F1", fmt_num(final_metrics.get("f1"))),
             ("Operating threshold", f"{threshold:.2f}"),
             ("Explainability", "TreeSHAP (global and local)"),
+            (
+                "Production checks",
+                "Calibration, PSI drift monitoring, randomized replay",
+            ),
         ]
         facts_df = pd.DataFrame(facts, columns=["Item", "Value"])
         st.dataframe(facts_df, width="stretch", hide_index=True)
@@ -1871,9 +2339,12 @@ streamlit run app.py""",
             """
             - Historical, two-hotel sample: external validity is limited.
             - Observational associations, not causal effects.
-            - Random forest scores are not formally calibrated probabilities.
+            - Raw random forest scores are not formally calibrated probabilities; the Production page
+              reports a validation-fitted calibrator and ECE.
             - No inventory, competitor pricing, weather, or contact-centre data.
             - The threshold is a documented operating choice, not a universal optimum.
+            - The offline randomized replay measures targeting efficiency, not the causal retention
+              uplift of contacting a guest; a live pilot with a hotel partner is still required.
             """
         )
 
@@ -1893,7 +2364,10 @@ streamlit run app.py""",
         ("Added", "Cumulative gains and lift", "Shows how much cancellation risk a limited contact team can capture."),
         ("Added", "Bootstrap confidence intervals", "Reports test metrics with sampling uncertainty."),
         ("Added", "Segment x lead-time matrix", "Shows where risk concentrates across the two dimensions."),
-        ("Added", "Role-based user guide", "Turns model evidence into workflows for five audiences."),
+        ("Added", "Calibration and drift monitoring", "Fits Platt/isotonic calibration on validation data and tracks PSI/performance drift with retraining triggers."),
+        ("Added", "Randomized replay and power analysis", "Compares model-ranked outreach with random contact and sizes a future live pilot."),
+        ("Added", "Role-based user guide", "Turns model evidence into workflows for six audiences."),
+        ("Added", "Production dashboard page", "Surfaces calibration, drift health, replay results, and the live-pilot protocol."),
         ("Changed", "Obsidian-black interface", "Replaced the navy palette with a calmer, professional console."),
         ("Changed", "Documentation and rationale", "Records methodology, outputs, interpretation, benefits, and limits."),
         ("Removed", "Dataset and virtual environment from the deliverable", "Keeps the repository small and reproducible."),
@@ -1909,8 +2383,10 @@ streamlit run app.py""",
         - **Honest evidence:** grouped splitting, a one-time test set, bootstrap intervals, and a temporal
           holdout reduce the risk of inflated claims.
         - **Explainability:** SHAP supports a conversation about the drivers instead of a black-box verdict.
+        - **Operational readiness:** calibration, PSI drift monitoring, a randomized replay, and a powered
+          live-pilot protocol make the model auditable after deployment.
         - **Reproducibility:** the saved pipeline contains every preprocessing step used by the app.
-        - **Small footprint:** the dataset and the 667 MB local virtual environment are not versioned.
+        - **Small footprint:** the dataset and the local virtual environment are not versioned.
         """
     )
 

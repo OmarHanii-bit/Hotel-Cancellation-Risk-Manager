@@ -241,8 +241,9 @@ secrets.toml
 # Generated model files
 *.pkl
 *.joblib
-# The final compact model is committed so the dashboard works out of the box.
+# The final compact model and fitted calibrator are committed so the dashboard works out of the box.
 !models/hotel_cancellation_pipeline.joblib
+!models/risk_calibrator.joblib
 
 # Streamlit secrets
 .streamlit/secrets.toml
