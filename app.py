@@ -2033,7 +2033,7 @@ elif page == "Production":
 elif page == "User Guide":
     page_header(
         "ROLE-BASED PLAYBOOK",
-        "One dashboard. Six ways to use it.",
+        "One dashboard. Seven ways to use it.",
         "Start with the decision you need to make, then use the page and evidence that fits your role. "
         "The model is a decision-support tool, not an automatic verdict on a guest.",
     )
@@ -2168,6 +2168,25 @@ elif page == "User Guide":
 
             **Guardrail:** do not report the test metrics as universal performance. The temporal gap and the
             two-hotel sample are part of the result.
+            """
+        )
+
+    with st.expander("Executive or non-technical stakeholder - what does the model add?"):
+        st.markdown(
+            """
+            **Start here:** Overview, then Model Insights, then Production.
+
+            1. Read the headline cancellation rate, test metrics, and targeting capture.
+            2. Treat the score as a prioritisation aid, not an automated decision about a guest.
+            3. Ask for the cost assumptions behind any threshold change and the temporal result behind
+               any production claim.
+            4. Before funding a pilot, request the calibration evidence, drift report, and live-pilot
+               power analysis on the Production page.
+
+            **Decision supported:** whether to fund a controlled pilot and what evidence to request.
+
+            **Guardrail:** a high test ROC-AUC does not guarantee future performance. The 2017 temporal
+            gap and the lack of a live field experiment are part of the result.
             """
         )
 

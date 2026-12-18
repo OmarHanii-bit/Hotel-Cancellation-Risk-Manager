@@ -1,7 +1,7 @@
 {
   "project": "Hotel Cancellation Risk Manager",
   "repository": "https://github.com/OmarHanii-bit/Hotel-Cancellation-Risk-Manager",
-  "trained_at_utc": "2026-12-13T08:47:46.358531+00:00",
+  "trained_at_utc": "2026-12-18T17:36:55.348742+00:00",
   "dataset": {
     "name": "Hotel Booking Demand",
     "source": "https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand",
@@ -84,9 +84,9 @@
       "max_depth": 30
     },
     "cv_roc_auc": 0.9222930577424182,
-    "training_seconds": 203.9923436641693,
+    "training_seconds": 103.16171145439148,
     "threshold": 0.38,
-    "probability_note": "Random forest scores are uncalibrated model-estimated probabilities. They rank risk well but should not be treated as exact real-world probabilities."
+    "probability_note": "Raw random-forest scores are uncalibrated model-estimated probabilities. A validation-fitted isotonic calibrator is reported separately in the production monitoring report; the raw scores rank risk well but should not be treated as exact real-world probabilities."
   },
   "validation_comparison": [
     {
@@ -95,10 +95,10 @@
       "precision": 0.8348248529787778,
       "recall": 0.7391894951324428,
       "f1": 0.7841018251681076,
-      "roc_auc": 0.9245988191695902,
+      "roc_auc": 0.9245988686247268,
       "brier": 0.10536536728716664,
       "threshold": 0.5,
-      "fit_seconds": 22.330353498458862
+      "fit_seconds": 4.760512828826904
     },
     {
       "model": "Gradient Boosting",
@@ -109,7 +109,7 @@
       "roc_auc": 0.9147786762415057,
       "brier": 0.11321572424515888,
       "threshold": 0.5,
-      "fit_seconds": 64.26051688194275
+      "fit_seconds": 24.519924640655518
     },
     {
       "model": "Logistic Regression",
@@ -120,7 +120,7 @@
       "roc_auc": 0.8932119187914396,
       "brier": 0.12434378643562005,
       "threshold": 0.5,
-      "fit_seconds": 3.6718909740448
+      "fit_seconds": 1.24906325340271
     },
     {
       "model": "Baseline (majority class)",
@@ -131,7 +131,7 @@
       "roc_auc": 0.5,
       "brier": 0.23375751404676628,
       "threshold": 0.5,
-      "fit_seconds": 1.9022717475891113
+      "fit_seconds": 0.5699586868286133
     }
   ],
   "baseline_metrics": {
@@ -143,7 +143,7 @@
     "roc_auc": 0.5,
     "brier": 0.23375751404676628,
     "threshold": 0.5,
-    "fit_seconds": 1.9022717475891113
+    "fit_seconds": 0.5699586868286133
   },
   "tuning": {
     "default_rf": {
@@ -152,10 +152,10 @@
       "precision": 0.8348248529787778,
       "recall": 0.7391894951324428,
       "f1": 0.7841018251681076,
-      "roc_auc": 0.9245988191695902,
+      "roc_auc": 0.9245988686247268,
       "brier": 0.10536536728716664,
       "threshold": 0.5,
-      "fit_seconds": 22.330353498458862
+      "fit_seconds": 4.760512828826904
     },
     "tuned_rf": {
       "model": "Tuned Random Forest",
@@ -187,7 +187,7 @@
     "roc_auc": 0.8686293894608119,
     "brier": 0.14775808466287182,
     "threshold": 0.38,
-    "fit_seconds": 10.276015758514404
+    "fit_seconds": 10.09004282951355
   },
   "cost_sensitivity": [
     {
@@ -340,77 +340,77 @@
     {
       "feature": "Country",
       "raw_feature": "country",
-      "importance": 0.11724277084526215
+      "importance": 0.1233058710110994
     },
     {
       "feature": "Deposit type",
       "raw_feature": "deposit_type",
-      "importance": 0.09468462193327323
+      "importance": 0.09701414598168537
     },
     {
       "feature": "Market segment",
       "raw_feature": "market_segment",
-      "importance": 0.0630515778297315
+      "importance": 0.06756636099494921
     },
     {
       "feature": "Special requests",
       "raw_feature": "total_of_special_requests",
-      "importance": 0.059917112885455155
+      "importance": 0.061798214779926065
     },
     {
       "feature": "Lead time (days)",
       "raw_feature": "lead_time",
-      "importance": 0.050690189668118175
+      "importance": 0.052618797166626576
     },
     {
       "feature": "Customer type",
       "raw_feature": "customer_type",
-      "importance": 0.0449205416464945
+      "importance": 0.044252335898349246
     },
     {
       "feature": "Car parking spaces",
       "raw_feature": "required_car_parking_spaces",
-      "importance": 0.023744944999851633
-    },
-    {
-      "feature": "Previous cancellations",
-      "raw_feature": "previous_cancellations",
-      "importance": 0.02153875431838133
+      "importance": 0.025226745466094446
     },
     {
       "feature": "Distribution channel",
       "raw_feature": "distribution_channel",
-      "importance": 0.01798375356635729
-    },
-    {
-      "feature": "Average daily rate (ADR)",
-      "raw_feature": "adr",
-      "importance": 0.017727469935872705
+      "importance": 0.024080995961498083
     },
     {
       "feature": "Arrival month",
       "raw_feature": "arrival_date_month",
-      "importance": 0.011307879506575809
+      "importance": 0.021101664775940616
+    },
+    {
+      "feature": "Average daily rate (ADR)",
+      "raw_feature": "adr",
+      "importance": 0.021071205608632803
+    },
+    {
+      "feature": "Previous cancellations",
+      "raw_feature": "previous_cancellations",
+      "importance": 0.02072296917737852
     },
     {
       "feature": "Meal plan",
       "raw_feature": "meal",
-      "importance": 0.008103972859421396
+      "importance": 0.013164027642428456
     },
     {
       "feature": "Hotel type",
       "raw_feature": "hotel",
-      "importance": 0.007986962213915497
+      "importance": 0.012937812493959196
     },
     {
       "feature": "Total nights",
       "raw_feature": "total_nights",
-      "importance": 0.007073939017268112
+      "importance": 0.010257643039676216
     },
     {
-      "feature": "Booked through an agent",
-      "raw_feature": "has_agent",
-      "importance": 0.005600014891948343
+      "feature": "Week nights",
+      "raw_feature": "stays_in_week_nights",
+      "importance": 0.007593799090085773
     }
   ],
   "dashboard": {
@@ -772,6 +772,12 @@
       "181–365",
       "366+"
     ],
+    "segment_min_bookings": 50,
+    "segment_cell_min_bookings": 10,
+    "excluded_segments": [
+      "Aviation",
+      "Undefined"
+    ],
     "top_countries": [
       "PRT",
       "GBR",
@@ -787,13 +793,7 @@
       "CHE"
     ],
     "avg_lead_time": 104.50565522127476,
-    "avg_adr": 102.48004697924308,
-    "segment_min_bookings": 50,
-    "segment_cell_min_bookings": 10,
-    "excluded_segments": [
-      "Aviation",
-      "Undefined"
-    ]
+    "avg_adr": 102.48004697924308
   },
   "form_options": {
     "hotel": [
@@ -935,7 +935,7 @@
     "Historical data from 2015–2017 and two Portuguese hotels.",
     "Observational associations, not causal effects.",
     "Exact duplicate booking profiles retained and grouped across splits.",
-    "Probability scores are not formally calibrated.",
+    "Raw dashboard scores are uncalibrated; a validation-fitted isotonic calibrator is reported in production monitoring.",
     "No inventory, competitor pricing, weather, or contact-centre data."
   ]
 }

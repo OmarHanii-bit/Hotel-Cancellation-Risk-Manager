@@ -337,7 +337,7 @@ because `joblib.load` can execute arbitrary code.
 | Segment x lead-time matrix | Finds where risk concentrates; segments under 50 test bookings excluded and cells under 10 masked |
 | VIF collinearity check | Documents structural collinearity from engineered sums |
 | Validation feature ablation | Shows engineered features add negligible linear-model lift (ROC-AUC 0.8932 vs 0.8931) |
-| Role-based User Guide page | Makes the dashboard usable by five distinct audiences |
+| Role-based User Guide page | Makes the dashboard usable by seven distinct audiences |
 | Requirement-to-evidence map | Makes the classification brief auditable |
 | Production calibration layer | Converts raw ranking scores into calibrated risk and reports ECE/Brier on test |
 | Drift monitoring and health report | Detects feature/score/performance drift with explicit retraining triggers |

@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-18T08:31:56.748267+00:00",
+  "generated_at_utc": "2026-12-18T17:40:40.599905+00:00",
   "experiment_type": "offline randomized replay on untouched test set; not live guest traffic",
   "design": {
     "population": "untouched 20% test split (23,715 bookings)",
