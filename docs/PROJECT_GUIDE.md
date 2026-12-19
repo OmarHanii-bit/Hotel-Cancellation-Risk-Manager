@@ -20,8 +20,10 @@ It is written for both technical and non-technical readers.
 
 A supervised binary-classification project that estimates the risk that a hotel
 reservation will be canceled, using only information known when the booking is
-created. The result is a risk score, a low / medium / high band, and an
-explanation of the factors that moved the score.
+created. Raw random-forest scores are mapped through a validation-fitted
+isotonic calibrator to a calibrated cancellation probability, and the app
+returns that probability, the raw ranking score, a low / medium / high band, and
+an explanation of the factors that moved the score.
 
 The project is not a cancellation guarantee and not a causal model. It is a
 decision-support tool for prioritising confirmation conversations, reviewing
@@ -273,12 +275,13 @@ because `joblib.load` can execute arbitrary code.
 
 ### 4.1 The score
 
-- The score shown on Risk Prediction is an **estimated cancellation risk**
-  (raw model score), not a calibrated probability. The validation-fitted
-  isotonic layer is reported on the **Production** page and should be wired
-  into user-facing probabilities before probability claims.
-- The saved threshold is **0.38**. At or above it, the dashboard labels the
-  booking **High risk**.
+- Risk Prediction shows a **calibrated cancellation probability** produced by
+  mapping the raw model score through the validation-fitted isotonic calibrator
+  (test ECE `0.0144` vs raw `0.0403`). The raw ranking score remains visible;
+  if the calibrator artifact is missing or invalid, the page clearly labels a
+  fallback raw score as uncalibrated.
+- The saved raw-score threshold is **0.38** (equivalent isotonic probability
+  `0.3965`). At or above it, the dashboard labels the booking **High risk**.
 - Medium risk runs from about 0.21 to 0.38; low risk is below about 0.21.
 - The bands are communication aids derived from the threshold. They are not a
   second model.
@@ -370,10 +373,9 @@ because `joblib.load` can execute arbitrary code.
 - Outliers, after investigation. The forest is robust, and extreme values can be
   legitimate.
 - The 0.38 threshold, because it balances precision and recall better than 0.50.
-- Uncalibrated scores on the Risk Prediction page, clearly labelled. The
-  validation-fitted calibration layer is now produced and reported on the
-  Production page; wiring it into the live prediction form remains the next
-  integration step.
+- Calibrated probabilities on the Risk Prediction page via the validation-fitted
+  isotonic calibrator, with the raw ranking score kept visible and a labelled
+  fallback if the calibrator artifact is unavailable.
 
 ### Footprint outcome
 
@@ -484,10 +486,10 @@ transfer its coefficients or threshold to another market without validation.
 **Decision supported:** whether the evidence supports a controlled pilot, and
 what to monitor once it starts.
 
-**Guardrail:** the raw Risk Prediction score is not a formally calibrated
-probability; use the reported isotonic layer and track Brier score, ECE, and
-reliability. The 2017 temporal gap triggers recalibration review. A random-split
-score is not a production guarantee.
+**Guardrail:** Risk Prediction's calibrated probability relies on a calibrator
+fitted to historical validation data; track Brier score, ECE, and reliability,
+and treat the 2017 temporal gap as a trigger for recalibration review. A
+random-split score is not a production guarantee.
 
 ### 7.5 Operations or MLOps analyst
 
@@ -551,9 +553,9 @@ temporal and calibration evidence matters.
 - Historical data from 2015-2017 and two Portuguese hotels; external validity is
   limited.
 - Observational associations, not causal effects.
-- Raw Risk Prediction scores are not formally calibrated probabilities; the
-  validation-fitted isotonic layer is reported on Production and should be
-  integrated before probability claims.
+- The Risk Prediction probability uses a validation-fitted isotonic calibrator
+  trained on historical data; calibration needs monitoring and recalibration as
+  booking behaviour drifts.
 - No inventory, competitor pricing, weather, or contact-centre data.
 - The threshold is a documented operating choice, not a universal optimum.
 - Exact duplicate profiles are retained and grouped; repeated patterns can still
@@ -708,10 +710,11 @@ A small gap is normal. The larger drop in the 2017 temporal check is the more
 important signal: booking behaviour changes over time.
 
 **Are the probabilities calibrated?**
-Not on the Risk Prediction page - those raw scores should be described as
-estimated risk. A validation-fitted isotonic calibrator is produced and
-reported on the Production page (test ECE `0.0144` vs raw `0.0403`); wire it
-into user-facing probabilities before claiming calibrated risk.
+Yes on the Risk Prediction page, where the raw forest score is mapped through
+the validation-fitted isotonic calibrator (test ECE `0.0144` vs raw `0.0403`)
+and the raw score is shown alongside. The calibrator is fit on historical
+validation data and should be rechecked as behaviour drifts; the app falls back
+to a clearly labelled raw score if the artifact is missing or invalid.
 
 **Can I use this for another hotel?**
 Not without validation. The model covers two Portuguese hotels from 2015-2017.

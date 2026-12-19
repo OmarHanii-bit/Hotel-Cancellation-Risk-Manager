@@ -53,6 +53,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.inference import (  # noqa: E402
+    risk_band,
+    score_booking,
+    validate_booking_inputs,
+)
 from src.preprocessing import (  # noqa: E402
     FEATURE_LABELS,
     RAW_REQUIRED_COLUMNS,
@@ -62,6 +67,7 @@ from src.preprocessing import (  # noqa: E402
 
 MODEL_PATH = PROJECT_ROOT / "models" / "hotel_cancellation_pipeline.joblib"
 METADATA_PATH = PROJECT_ROOT / "models" / "model_metadata.json"
+CALIBRATOR_PATH = PROJECT_ROOT / "models" / "risk_calibrator.joblib"
 MONITORING_PATH = PROJECT_ROOT / "models" / "monitoring_report.json"
 EXPERIMENT_PATH = PROJECT_ROOT / "reports" / "experiment_report.json"
 ASSETS_DIR = PROJECT_ROOT / "assets"
@@ -467,6 +473,18 @@ def load_explainer():
     return shap.TreeExplainer(model.named_steps["model"])
 
 
+@st.cache_resource(show_spinner=False)
+def load_calibrator():
+    """Load the trusted validation-fitted calibrator artifact when present."""
+    if not CALIBRATOR_PATH.exists():
+        return None
+    try:
+        artifact = joblib.load(CALIBRATOR_PATH)
+    except Exception:
+        return None
+    return artifact if isinstance(artifact, dict) else None
+
+
 def load_report(path: Path):
     """Read a monitoring or experiment report, returning None when absent."""
     if not path.exists():
@@ -620,6 +638,24 @@ form_options = metadata.get("form_options", {})
 numeric_ranges = metadata.get("numeric_ranges", {})
 monitoring = load_report(MONITORING_PATH)
 experiment = load_report(EXPERIMENT_PATH)
+calibrator = load_calibrator()
+calibrator_method = str((calibrator or {}).get("selected_method", "")).lower()
+if calibrator_method not in {"platt", "isotonic"}:
+    calibrator_method = ""
+calibrated_threshold_raw = (
+    ((calibrator or {}).get("calibrated_probability_at_raw_threshold") or {})
+    .get(calibrator_method)
+    if calibrator_method
+    else None
+)
+try:
+    calibrated_threshold = (
+        float(calibrated_threshold_raw)
+        if calibrated_threshold_raw is not None
+        else None
+    )
+except (TypeError, ValueError):
+    calibrated_threshold = None
 monitor_line = (
     f'Monitoring <span style="color:#C9A86A;">{str(monitoring.get("status", "unknown")).upper()}</span><br>'
     if monitoring
@@ -896,8 +932,9 @@ if page == "Overview":
         f"""
         <div class="callout">
             The operating threshold is <strong>{threshold:.2f}</strong>, selected on validation data to
-            balance missed cancellations against unnecessary interventions. Scores are model estimates,
-            not guarantees; the dashboard labels uncalibrated scores as risk estimates.
+            balance missed cancellations against unnecessary interventions. Risk Prediction maps the
+            raw ranking score through the validation-fitted calibrator and shows both values; scores
+            are decision-support estimates, not guarantees.
         </div>
         """,
         unsafe_allow_html=True,
@@ -912,8 +949,8 @@ elif page == "Risk Prediction":
         "BOOKING-TIME SCORING",
         "Score a reservation. Understand the drivers.",
         "Enter the characteristics known when the reservation is created. The saved pipeline applies "
-        "the exact training transformations, returns a cancellation risk estimate, and explains the "
-        "strongest factors behind that score.",
+        "the exact training transformations, maps the raw ranking score to a probability with the "
+        "validation-fitted calibrator when available, and local SHAP explains the drivers.",
     )
 
     section_label("BOOKING INPUTS")
@@ -1029,235 +1066,264 @@ elif page == "Risk Prediction":
             '<div id="risk-result-marker" style="scroll-margin-top: 1rem;"></div>',
             unsafe_allow_html=True,
         )
-        validation_errors = []
-        total_guests = int(adults + children + babies)
-        total_nights = int(weekend_nights + week_nights)
-        if total_guests <= 0:
-            validation_errors.append("At least one guest is required.")
-        if total_nights <= 0:
-            validation_errors.append("The stay must include at least one night.")
-        if not 0 <= lead_time <= 730:
-            validation_errors.append("Lead time must be between 0 and 730 days.")
-        if not 0 <= adr <= 1000:
-            validation_errors.append("Average daily rate must be between €0 and €1,000.")
-        if previous_cancellations < 0 or previous_completed < 0:
-            validation_errors.append("Previous booking counts cannot be negative.")
-
+        booking = {
+            "hotel": hotel,
+            "lead_time": int(lead_time),
+            "arrival_date_month": arrival_month,
+            "stays_in_weekend_nights": int(weekend_nights),
+            "stays_in_week_nights": int(week_nights),
+            "adults": int(adults),
+            "children": int(children),
+            "babies": int(babies),
+            "meal": meal,
+            "country": country,
+            "market_segment": market_segment,
+            "distribution_channel": distribution_channel,
+            "is_repeated_guest": int(is_repeated),
+            "previous_cancellations": int(previous_cancellations),
+            "previous_bookings_not_canceled": int(previous_completed),
+            "reserved_room_type": reserved_room_type,
+            "deposit_type": deposit_type,
+            "agent": 1.0 if has_agent else np.nan,
+            "company": 1.0 if has_company else np.nan,
+            "customer_type": customer_type,
+            "adr": float(adr),
+            "required_car_parking_spaces": int(parking),
+            "total_of_special_requests": int(special_requests),
+        }
+        validation_errors = validate_booking_inputs(booking)
         if validation_errors:
             for message in validation_errors:
                 st.error(message)
         else:
-            booking = {
-                "hotel": hotel,
-                "lead_time": int(lead_time),
-                "arrival_date_month": arrival_month,
-                "stays_in_weekend_nights": int(weekend_nights),
-                "stays_in_week_nights": int(week_nights),
-                "adults": int(adults),
-                "children": int(children),
-                "babies": int(babies),
-                "meal": meal,
-                "country": country,
-                "market_segment": market_segment,
-                "distribution_channel": distribution_channel,
-                "is_repeated_guest": int(is_repeated),
-                "previous_cancellations": int(previous_cancellations),
-                "previous_bookings_not_canceled": int(previous_completed),
-                "reserved_room_type": reserved_room_type,
-                "deposit_type": deposit_type,
-                "agent": 1.0 if has_agent else np.nan,
-                "company": 1.0 if has_company else np.nan,
-                "customer_type": customer_type,
-                "adr": float(adr),
-                "required_car_parking_spaces": int(parking),
-                "total_of_special_requests": int(special_requests),
-            }
-            missing_fields = [field for field in RAW_REQUIRED_COLUMNS if field not in booking]
-            if missing_fields:
-                st.error("Some required booking fields are missing. Please review the form.")
-            else:
-                booking_frame = pd.DataFrame([booking])
-                try:
-                    probability = float(model.predict_proba(booking_frame)[:, 1][0])
-                except Exception:
-                    probability = None
-                    st.error(
-                        "We could not score this booking. Please review the inputs and try again. "
-                        "If the problem persists, regenerate the model artifacts from the notebook."
+            try:
+                score = score_booking(
+                    model,
+                    booking,
+                    threshold=threshold,
+                    calibrator=calibrator,
+                )
+            except Exception:
+                score = None
+                st.error(
+                    "We could not score this booking. Please review the inputs and try again. "
+                    "If the problem persists, regenerate the model artifacts from the notebook."
+                )
+
+            if score is not None:
+                raw_probability = score["raw_probability"]
+                probability = score["display_probability"]
+                is_calibrated = score["is_calibrated"]
+                used_method = score.get("calibrator_method") or calibrator_method
+                mapped_threshold = score.get("calibrated_threshold")
+                predicted_cancel = score["predicted_cancel"]
+                band = score.get("risk_band") or risk_band(raw_probability, threshold)
+                risk_label = band["label"]
+                risk_color = band["color"]
+
+                if is_calibrated:
+                    hero_caption = (
+                        f"{str(used_method).capitalize()}-calibrated probability "
+                        "(validation-fitted)"
+                    )
+                    scale_threshold = (
+                        mapped_threshold if mapped_threshold is not None else threshold
+                    )
+                    scale_label = f"calibrated threshold {scale_threshold:.4f}"
+                    threshold_note = (
+                        f"Raw ranking score {raw_probability:.1%}. Bands and the review flag "
+                        f"use the saved raw-score threshold {threshold:.2f}"
+                        + (
+                            f" (equivalent {used_method} probability {mapped_threshold:.4f})."
+                            if mapped_threshold is not None
+                            else "."
+                        )
+                    )
+                else:
+                    hero_caption = "model-estimated, uncalibrated score"
+                    scale_threshold = threshold
+                    scale_label = f"threshold {threshold:.0%}"
+                    threshold_note = (
+                        "Predicted class at the validation-selected threshold of "
+                        f"{threshold:.2f}."
                     )
 
-                if probability is not None:
-                    predicted_cancel = probability >= threshold
-                    if probability < threshold * 0.55:
-                        risk_label, risk_color = "Low risk", "#2A9D8F"
-                    elif probability < threshold:
-                        risk_label, risk_color = "Medium risk", "#C9A86A"
-                    else:
-                        risk_label, risk_color = "High risk", "#E76F51"
-
-                    left, right = st.columns([1.05, 1.45])
-                    with left:
-                        st.markdown(
-                            f"""
-                            <div class="risk-hero">
-                                <div class="eyebrow">ESTIMATED CANCELLATION RISK</div>
-                                <div class="risk-score">{probability * 100:.0f}<span>%</span></div>
-                                <div class="risk-caption">model-estimated, uncalibrated score</div>
-                                <div class="risk-badge" style="background:{risk_color}22; color:{risk_color}; border:1px solid {risk_color}55;">
-                                    {risk_label}
-                                </div>
-                                <div class="risk-track">
-                                    <div class="risk-fill" style="width:{min(probability, 1) * 100:.1f}%; background:{risk_color};"></div>
-                                </div>
-                                <div class="risk-scale"><span>0%</span><span>threshold {threshold:.0%}</span><span>100%</span></div>
+                left, right = st.columns([1.05, 1.45])
+                with left:
+                    st.markdown(
+                        f"""
+                        <div class="risk-hero">
+                            <div class="eyebrow">ESTIMATED CANCELLATION RISK</div>
+                            <div class="risk-score">{probability * 100:.1f}<span>%</span></div>
+                            <div class="risk-caption">{hero_caption}</div>
+                            <div class="risk-badge" style="background:{risk_color}22; color:{risk_color}; border:1px solid {risk_color}55;">
+                                {risk_label}
                             </div>
-                            """,
-                            unsafe_allow_html=True,
-                        )
-                        st.markdown(
-                            f"""
-                            <div class="panel">
-                                <div class="panel-title">
-                                    {"Flag for review" if predicted_cancel else "Standard monitoring"}
-                                </div>
-                                <div class="panel-subtitle">
-                                    Predicted class at the validation-selected threshold of {threshold:.2f}.
-                                </div>
-                                <div class="insight-body">
-                                    {"This reservation is above the operating threshold. A confirmation touchpoint and a review of the cancellation terms are reasonable next steps." if predicted_cancel else "This reservation is below the operating threshold. Keep it in the standard pre-arrival confirmation flow and monitor for changes."}
-                                </div>
+                            <div class="risk-track">
+                                <div class="risk-fill" style="width:{min(probability, 1) * 100:.1f}%; background:{risk_color};"></div>
                             </div>
-                            """,
-                            unsafe_allow_html=True,
-                        )
+                            <div class="risk-scale"><span>0%</span><span>{scale_label}</span><span>100%</span></div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(
+                        f"""
+                        <div class="panel">
+                            <div class="panel-title">
+                                {"Flag for review" if predicted_cancel else "Standard monitoring"}
+                            </div>
+                            <div class="panel-subtitle">
+                                {threshold_note}
+                            </div>
+                            <div class="insight-body">
+                                {"This reservation is above the operating threshold. A confirmation touchpoint and a review of the cancellation terms are reasonable next steps." if predicted_cancel else "This reservation is below the operating threshold. Keep it in the standard pre-arrival confirmation flow and monitor for changes."}
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                    if is_calibrated:
                         st.caption(
-                            "The score is a decision-support estimate from historical bookings, not a guarantee. "
-                            "It should not be used to deny service or penalise a guest."
+                            f"Displayed risk is the {str(used_method).title()}-calibrated probability "
+                            f"fit on validation data. The raw ranking score ({raw_probability:.1%}) remains "
+                            f"the saved {threshold:.2f} operating-threshold input; calibration changes "
+                            "probability interpretation, not the ranking order."
+                        )
+                    else:
+                        st.caption(
+                            "Calibration artifact unavailable or invalid; showing the raw model "
+                            "score with its uncalibrated label."
+                        )
+                    st.caption(
+                        "The score is a decision-support estimate from historical bookings, not a guarantee. "
+                        "It should not be used to deny service or penalise a guest."
+                    )
+
+                with right:
+                    st.markdown(
+                        """
+                        <div class="panel">
+                            <div class="panel-title">Why this score?</div>
+                            <div class="panel-subtitle">Local SHAP contributions, grouped back to the original booking fields.</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                    try:
+                        booking_frame = pd.DataFrame([booking])
+                        explainer = load_explainer()
+                        feature_engineer = model.named_steps["features"]
+                        preprocess_step = model.named_steps["preprocess"]
+                        transformed = preprocess_step.transform(feature_engineer.transform(booking_frame))
+                        feature_names = preprocess_step.get_feature_names_out().tolist()
+                        shap_values = explainer.shap_values(transformed)
+                        if isinstance(shap_values, list):
+                            shap_values = shap_values[-1]
+                        if getattr(shap_values, "ndim", 2) == 3:
+                            shap_values = shap_values[0, :, 1]
+                        elif getattr(shap_values, "ndim", 2) == 2:
+                            shap_values = shap_values[0]
+                        contributions = aggregate_contributions(feature_names, shap_values)
+                        top_contributions = contributions[:7]
+                        factor_df = pd.DataFrame(
+                            [
+                                {
+                                    "factor": display_feature_name(feature),
+                                    "contribution": float(value),
+                                }
+                                for feature, value in top_contributions
+                            ]
+                        )
+                        factor_df["direction"] = np.where(
+                            factor_df["contribution"] >= 0,
+                            "Increases risk",
+                            "Decreases risk",
+                        )
+                        contribution_min = float(factor_df["contribution"].min())
+                        contribution_max = float(factor_df["contribution"].max())
+                        factor_chart = (
+                            alt.Chart(factor_df)
+                            .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
+                            .encode(
+                                y=alt.Y("factor:N", sort="-x", title=None),
+                                x=alt.X(
+                                    "contribution:Q",
+                                    title="SHAP contribution",
+                                    scale=alt.Scale(
+                                        domainMin=contribution_min * 1.15 if contribution_min < 0 else 0,
+                                        domainMax=contribution_max * 1.15 if contribution_max > 0 else 0,
+                                    ),
+                                    axis=alt.Axis(
+                                        titleFontSize=11,
+                                        labelFontSize=10,
+                                        tickCount=3,
+                                    ),
+                                ),
+                                color=alt.Color(
+                                    "direction:N",
+                                    scale=alt.Scale(
+                                        domain=["Increases risk", "Decreases risk"],
+                                        range=["#E76F51", "#2A9D8F"],
+                                    ),
+                                    legend=None,
+                                ),
+                                tooltip=[
+                                    alt.Tooltip("factor:N", title="Factor"),
+                                    alt.Tooltip("contribution:Q", title="Contribution", format="+.3f"),
+                                ],
+                            )
+                            .properties(height=300)
+                        )
+                        st.altair_chart(chart_theme(factor_chart, height=300), width="stretch")
+                        st.caption(
+                            "Coral bars push risk up; teal bars push it down. "
+                            "Contributions are in log-odds."
                         )
 
-                    with right:
-                        st.markdown(
-                            """
-                            <div class="panel">
-                                <div class="panel-title">Why this score?</div>
-                                <div class="panel-subtitle">Local SHAP contributions, grouped back to the original booking fields.</div>
-                            </div>
-                            """,
-                            unsafe_allow_html=True,
+                        increasing = [row for row in top_contributions if row[1] > 0][:2]
+                        decreasing = [row for row in top_contributions if row[1] < 0][:2]
+                        if increasing:
+                            inc_text = ", ".join(
+                                display_feature_name(feature) for feature, _ in increasing
+                            )
+                            st.markdown(
+                                f'<div class="callout"><strong>Pushing risk up:</strong> {inc_text}.</div>',
+                                unsafe_allow_html=True,
+                            )
+                        if decreasing:
+                            dec_text = ", ".join(
+                                display_feature_name(feature) for feature, _ in decreasing
+                            )
+                            st.markdown(
+                                f'<div class="callout"><strong>Pushing risk down:</strong> {dec_text}.</div>',
+                                unsafe_allow_html=True,
+                            )
+                        st.caption(
+                            "SHAP values explain this model's output. They describe association, not causation, "
+                            "and correlated fields can share credit."
                         )
-                        try:
-                            explainer = load_explainer()
-                            feature_engineer = model.named_steps["features"]
-                            preprocess_step = model.named_steps["preprocess"]
-                            transformed = preprocess_step.transform(feature_engineer.transform(booking_frame))
-                            feature_names = preprocess_step.get_feature_names_out().tolist()
-                            shap_values = explainer.shap_values(transformed)
-                            if isinstance(shap_values, list):
-                                shap_values = shap_values[-1]
-                            if getattr(shap_values, "ndim", 2) == 3:
-                                shap_values = shap_values[0, :, 1]
-                            elif getattr(shap_values, "ndim", 2) == 2:
-                                shap_values = shap_values[0]
-                            contributions = aggregate_contributions(feature_names, shap_values)
-                            top_contributions = contributions[:7]
-                            factor_df = pd.DataFrame(
-                                [
-                                    {
-                                        "factor": display_feature_name(feature),
-                                        "contribution": float(value),
-                                    }
-                                    for feature, value in top_contributions
-                                ]
-                            )
-                            factor_df["direction"] = np.where(
-                                factor_df["contribution"] >= 0,
-                                "Increases risk",
-                                "Decreases risk",
-                            )
-                            contribution_min = float(factor_df["contribution"].min())
-                            contribution_max = float(factor_df["contribution"].max())
-                            factor_chart = (
-                                alt.Chart(factor_df)
-                                .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
-                                .encode(
-                                    y=alt.Y("factor:N", sort="-x", title=None),
-                                    x=alt.X(
-                                        "contribution:Q",
-                                        title="SHAP contribution",
-                                        scale=alt.Scale(
-                                            domainMin=contribution_min * 1.15 if contribution_min < 0 else 0,
-                                            domainMax=contribution_max * 1.15 if contribution_max > 0 else 0,
-                                        ),
-                                        axis=alt.Axis(
-                                            titleFontSize=11,
-                                            labelFontSize=10,
-                                            tickCount=3,
-                                        ),
-                                    ),
-                                    color=alt.Color(
-                                        "direction:N",
-                                        scale=alt.Scale(
-                                            domain=["Increases risk", "Decreases risk"],
-                                            range=["#E76F51", "#2A9D8F"],
-                                        ),
-                                        legend=None,
-                                    ),
-                                    tooltip=[
-                                        alt.Tooltip("factor:N", title="Factor"),
-                                        alt.Tooltip("contribution:Q", title="Contribution", format="+.3f"),
-                                    ],
-                                )
-                                .properties(height=300)
-                            )
-                            st.altair_chart(chart_theme(factor_chart, height=300), width="stretch")
-                            st.caption(
-                                "Coral bars push risk up; teal bars push it down. "
-                                "Contributions are in log-odds."
-                            )
+                    except Exception:
+                        st.info(
+                            "A detailed factor explanation is temporarily unavailable for this booking. "
+                            "The risk estimate above still comes from the saved model."
+                        )
 
-                            increasing = [row for row in top_contributions if row[1] > 0][:2]
-                            decreasing = [row for row in top_contributions if row[1] < 0][:2]
-                            if increasing:
-                                inc_text = ", ".join(
-                                    display_feature_name(feature) for feature, _ in increasing
-                                )
-                                st.markdown(
-                                    f'<div class="callout"><strong>Pushing risk up:</strong> {inc_text}.</div>',
-                                    unsafe_allow_html=True,
-                                )
-                            if decreasing:
-                                dec_text = ", ".join(
-                                    display_feature_name(feature) for feature, _ in decreasing
-                                )
-                                st.markdown(
-                                    f'<div class="callout"><strong>Pushing risk down:</strong> {dec_text}.</div>',
-                                    unsafe_allow_html=True,
-                                )
-                            st.caption(
-                                "SHAP values explain this model's output. They describe association, not causation, "
-                                "and correlated fields can share credit."
-                            )
-                        except Exception:
-                            st.info(
-                                "A detailed factor explanation is temporarily unavailable for this booking. "
-                                "The risk estimate above still comes from the saved model."
-                            )
-
-                    st.write("")
-                    section_label("BOOKING SNAPSHOT")
-                    snapshot = pd.DataFrame([
-                        {
-                            "Hotel": hotel,
-                            "Lead time": f"{int(lead_time)} days",
-                            "Stay": f"{int(weekend_nights)} weekend + {int(week_nights)} week nights",
-                            "Guests": f"{int(adults)} adults · {int(children)} children · {int(babies)} babies",
-                            "Channel": f"{market_segment} / {distribution_channel}",
-                            "Deposit": deposit_type,
-                            "ADR": f"€{float(adr):,.0f}",
-                            "Special requests": int(special_requests),
-                        }
-                    ])
-                    st.dataframe(snapshot, width="stretch", hide_index=True)
+                st.write("")
+                section_label("BOOKING SNAPSHOT")
+                snapshot = pd.DataFrame([
+                    {
+                        "Hotel": hotel,
+                        "Lead time": f"{int(lead_time)} days",
+                        "Stay": f"{int(weekend_nights)} weekend + {int(week_nights)} week nights",
+                        "Guests": f"{int(adults)} adults · {int(children)} children · {int(babies)} babies",
+                        "Channel": f"{market_segment} / {distribution_channel}",
+                        "Deposit": deposit_type,
+                        "ADR": f"€{float(adr):,.0f}",
+                        "Special requests": int(special_requests),
+                    }
+                ])
+                st.dataframe(snapshot, width="stretch", hide_index=True)
 
         components.html(
             """
@@ -1609,10 +1675,11 @@ elif page == "Model Insights":
     st.markdown(
         """
         <div class="callout">
-            <strong>Reliability note.</strong> The raw random-forest score ranks risk well but is not
-            formally calibrated. The <strong>Production</strong> page reports a validation-fitted
-            calibration layer with Brier score, log loss, and ECE on the test set. Recalibrate and
-            monitor drift before production use.
+            <strong>Reliability note.</strong> Raw random-forest scores rank risk well but are not
+            calibrated probabilities. Risk Prediction maps the saved score through the
+            validation-fitted isotonic calibrator and keeps the raw score visible; the
+            <strong>Production</strong> page reports Brier score, log loss, ECE, and drift evidence.
+            Recalibrate and monitor drift before production use.
         </div>
         """,
         unsafe_allow_html=True,
@@ -1627,8 +1694,8 @@ elif page == "Production":
         "PRODUCTION READINESS",
         "Calibrated, monitored, and experimentally tested.",
         "A validation-fitted calibration layer, population-stability drift checks against the 2017 "
-        "holdout, and an offline randomized replay with power analysis. The app still serves the saved "
-        "ranking model; this page shows how it would be operated and audited.",
+        "holdout, and an offline randomized replay with power analysis. Risk Prediction applies the "
+        "selected calibrator to user-facing probabilities; this page shows the evidence and operating checks.",
     )
 
     if monitoring is None and experiment is None:
@@ -1701,8 +1768,8 @@ elif page == "Production":
             frequencies. Three options are compared on the validation split with 5-fold out-of-fold
             Brier score: raw scores, Platt scaling (logistic regression on the score log-odds), and
             isotonic regression. The best validation method is then scored once on the untouched test
-            set. The threshold row reports the calibrated probability that corresponds to the saved
-            raw operating threshold.
+            set and saved for Risk Prediction. The threshold row reports the calibrated probability that
+            corresponds to the saved raw operating threshold.
             """
         )
         if cal_rows_by_method:
@@ -1757,10 +1824,11 @@ elif page == "Production":
                 f"""
                 <div class="callout">
                     <strong>Selected calibrator:</strong> {str(selected_calibrator).title()},
-                    chosen by lowest out-of-fold validation Brier. At the raw threshold
+                    chosen by lowest out-of-fold validation Brier and applied to Risk Prediction
+                    probabilities while the raw ranking score stays visible. At the raw threshold
                     <strong>{threshold:.2f}</strong>, the calibrated probability is
-                    <strong>{fmt_num(calibrated_at_threshold.get("platt"), 3)}</strong> (Platt) and
-                    <strong>{fmt_num(calibrated_at_threshold.get("isotonic"), 3)}</strong> (isotonic).
+                    <strong>{fmt_num(calibrated_at_threshold.get("platt"), 4)}</strong> (Platt) and
+                    <strong>{fmt_num(calibrated_at_threshold.get("isotonic"), 4)}</strong> (isotonic).
                     Calibrated scores improve probability interpretation; the ranking metric ROC-AUC is
                     unchanged by any monotone calibration.
                 </div>
@@ -2077,8 +2145,9 @@ elif page == "User Guide":
             **Start here:** Risk Prediction.
 
             1. Enter the booking details known at reservation time.
-            2. Read the risk estimate and the low / medium / high band. The high-risk boundary is the saved
-               operating threshold of **{threshold:.2f}**.
+            2. Read the calibrated risk probability, the low / medium / high band, and the raw score
+               shown alongside it. Bands and the review flag use the saved raw-score operating
+               threshold of **{threshold:.2f}**.
             3. Inspect the strongest SHAP factors. They explain the score, not the guest's character.
             4. Use the suggested action as a conversation guide: confirm the stay, check flexibility, and
                offer a relevant option. Record the outcome.
@@ -2124,9 +2193,10 @@ elif page == "User Guide":
             **Decision supported:** whether the evidence is strong enough for a controlled pilot, and what
             to monitor once it starts.
 
-            **Guardrail:** raw forest scores are not calibrated probabilities. Use the calibration table
-            and ECE on the Production page, and treat a random-split score as a ranking estimate rather
-            than a production guarantee.
+            **Guardrail:** the raw forest score is a ranking signal, not an exact probability. Risk
+            Prediction displays the validation-fitted calibrated probability and keeps the raw score
+            visible; use the calibration table and ECE on the Production page, and treat a random-split
+            score as a ranking estimate rather than a production guarantee.
             """
         )
 
@@ -2139,7 +2209,8 @@ elif page == "User Guide":
             2. Review feature PSI counts and the highest-drift features against the watch (0.10) and
                alert (0.25) thresholds.
             3. Compare the selected calibrator's reliability, Brier score, log loss, and ECE on the test
-               set. Refit calibration when recent resolved bookings show drift.
+               set; confirm Risk Prediction is serving that calibrator with the raw score visible. Refit
+               calibration when recent resolved bookings show drift.
             4. Read the randomized replay and power analysis before proposing any outreach pilot; use
                the live pilot protocol for endpoints and guardrails.
             5. Wire `python scripts/run_monitoring.py --fail-on-alert` into a scheduled job and record
@@ -2191,15 +2262,21 @@ elif page == "User Guide":
         )
 
     section_label("READ THE SCORE")
+    calibrated_boundary = (
+        f", equivalent to {calibrated_threshold:.4f} after {calibrator_method} calibration"
+        if calibrator_method and calibrated_threshold is not None
+        else ""
+    )
     risk_band_table = pd.DataFrame([
-        ("Low", f"below {threshold * 0.55:.2f}", "Routine handling; no extra contact required."),
-        ("Medium", f"{threshold * 0.55:.2f} to {threshold:.2f}", "Include in the normal confirmation flow; monitor."),
-        ("High", f"{threshold:.2f} or above", "Prioritise a confirmation conversation; review the top factors."),
-    ], columns=["Band", "Estimated risk", "Suggested use"])
+        ("Low", f"raw score below {threshold * 0.55:.2f}", "Routine handling; no extra contact required."),
+        ("Medium", f"raw score {threshold * 0.55:.2f} to {threshold:.2f}", "Include in the normal confirmation flow; monitor."),
+        ("High", f"raw score {threshold:.2f} or above", "Prioritise a confirmation conversation; review the top factors."),
+    ], columns=["Band", "Raw score band", "Suggested use"])
     st.dataframe(risk_band_table, width="stretch", hide_index=True)
     st.caption(
-        "Bands are a communication aid derived from the saved threshold. They are not a separate model "
-        "and they do not change the underlying score."
+        "Bands and the review flag use the raw ranking score against the saved threshold of "
+        f"{threshold:.2f}{calibrated_boundary}. Risk Prediction displays the calibrated probability and "
+        "keeps the raw score visible; the band is a communication aid, not a separate model."
     )
 
     section_label("WHAT THIS PROJECT ADDS")
@@ -2226,7 +2303,7 @@ elif page == "User Guide":
         )
         st.markdown(
             """
-            - Validation-fitted **Platt and isotonic calibration** with Brier, log loss, and ECE evidence.
+            - Validation-fitted **Platt and isotonic calibration** served in Risk Prediction, with Brier, log loss, and ECE evidence.
             - **PSI drift monitoring** and a health report with retraining triggers.
             - An **offline randomized replay**, bootstrap uncertainty, and power analysis for a live pilot.
             """
@@ -2285,8 +2362,8 @@ elif page == "About":
             conversations, review terms, and plan overbooking — without treating a model score as a verdict.
 
             The model is intentionally restricted to information known when the booking is created. It
-            returns a risk estimate, a predicted class at a documented threshold, and the factors behind
-            the individual score.
+            returns a calibrated cancellation probability, the underlying raw ranking score, a predicted
+            class at a documented threshold, and the factors behind the individual score.
             """
         )
         section_label("DATASET AND LEAKAGE CONTROLS")
@@ -2315,9 +2392,9 @@ elif page == "About":
             8. Explain global and local behaviour with TreeSHAP.
             9. Translate the ranking into operational value with cost-sensitive thresholds,
                cumulative gains/lift, bootstrap intervals, and a segment risk matrix.
-            10. Fit probability calibration on validation data, monitor PSI and temporal drift on
-                the 2017 holdout, and replay model-ranked versus random outreach with a power analysis
-                for a future live pilot.
+            10. Fit probability calibration on validation data, serve it in Risk Prediction, monitor PSI
+                and temporal drift on the 2017 holdout, and replay model-ranked versus random outreach
+                with a power analysis for a future live pilot.
             """
         )
 
@@ -2358,8 +2435,9 @@ streamlit run app.py""",
             """
             - Historical, two-hotel sample: external validity is limited.
             - Observational associations, not causal effects.
-            - Raw random forest scores are not formally calibrated probabilities; the Production page
-              reports a validation-fitted calibrator and ECE.
+            - Raw random forest scores are ranking signals, not calibrated probabilities. Risk Prediction
+              applies the validation-fitted isotonic calibrator and falls back to the labelled raw score
+              only if the artifact is unavailable; the Production page reports Brier, log loss, ECE, and drift.
             - No inventory, competitor pricing, weather, or contact-centre data.
             - The threshold is a documented operating choice, not a universal optimum.
             - The offline randomized replay measures targeting efficiency, not the causal retention
@@ -2383,9 +2461,9 @@ streamlit run app.py""",
         ("Added", "Cumulative gains and lift", "Shows how much cancellation risk a limited contact team can capture."),
         ("Added", "Bootstrap confidence intervals", "Reports test metrics with sampling uncertainty."),
         ("Added", "Segment x lead-time matrix", "Shows where risk concentrates across the two dimensions."),
-        ("Added", "Calibration and drift monitoring", "Fits Platt/isotonic calibration on validation data and tracks PSI/performance drift with retraining triggers."),
+        ("Added", "Calibration and drift monitoring", "Fits Platt/isotonic calibration on validation data, serves the selected calibrator in Risk Prediction, and tracks PSI/performance drift with retraining triggers."),
         ("Added", "Randomized replay and power analysis", "Compares model-ranked outreach with random contact and sizes a future live pilot."),
-        ("Added", "Role-based user guide", "Turns model evidence into workflows for six audiences."),
+        ("Added", "Role-based user guide", "Turns model evidence into workflows for seven audiences."),
         ("Added", "Production dashboard page", "Surfaces calibration, drift health, replay results, and the live-pilot protocol."),
         ("Changed", "Obsidian-black interface", "Replaced the navy palette with a calmer, professional console."),
         ("Changed", "Documentation and rationale", "Records methodology, outputs, interpretation, benefits, and limits."),
@@ -2402,8 +2480,8 @@ streamlit run app.py""",
         - **Honest evidence:** grouped splitting, a one-time test set, bootstrap intervals, and a temporal
           holdout reduce the risk of inflated claims.
         - **Explainability:** SHAP supports a conversation about the drivers instead of a black-box verdict.
-        - **Operational readiness:** calibration, PSI drift monitoring, a randomized replay, and a powered
-          live-pilot protocol make the model auditable after deployment.
+        - **Operational readiness:** calibration served in Risk Prediction, PSI drift monitoring, a
+          randomized replay, and a powered live-pilot protocol make the model auditable after deployment.
         - **Reproducibility:** the saved pipeline contains every preprocessing step used by the app.
         - **Small footprint:** the dataset and the local virtual environment are not versioned.
         """

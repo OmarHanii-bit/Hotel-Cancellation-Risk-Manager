@@ -1,7 +1,7 @@
 {
   "project": "Hotel Cancellation Risk Manager",
   "repository": "https://github.com/OmarHanii-bit/Hotel-Cancellation-Risk-Manager",
-  "trained_at_utc": "2026-12-18T17:36:55.348742+00:00",
+  "trained_at_utc": "2026-12-19T12:13:23.719744+00:00",
   "dataset": {
     "name": "Hotel Booking Demand",
     "source": "https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand",
@@ -84,9 +84,9 @@
       "max_depth": 30
     },
     "cv_roc_auc": 0.9222930577424182,
-    "training_seconds": 103.16171145439148,
+    "training_seconds": 400.0602686405182,
     "threshold": 0.38,
-    "probability_note": "Raw random-forest scores are uncalibrated model-estimated probabilities. A validation-fitted isotonic calibrator is reported separately in the production monitoring report; the raw scores rank risk well but should not be treated as exact real-world probabilities."
+    "probability_note": "Raw random-forest scores are ranking scores, not calibrated probabilities. A validation-fitted isotonic calibrator (Platt is fitted as an alternative) is saved in models/risk_calibrator.joblib and applied on the Risk Prediction page alongside the raw score; the saved 0.38 threshold continues to drive the review flag and risk bands. Calibration and drift diagnostics are reported in models/monitoring_report.json."
   },
   "validation_comparison": [
     {
@@ -95,10 +95,10 @@
       "precision": 0.8348248529787778,
       "recall": 0.7391894951324428,
       "f1": 0.7841018251681076,
-      "roc_auc": 0.9245988686247268,
+      "roc_auc": 0.9245988496035206,
       "brier": 0.10536536728716664,
       "threshold": 0.5,
-      "fit_seconds": 4.760512828826904
+      "fit_seconds": 5.2677085399627686
     },
     {
       "model": "Gradient Boosting",
@@ -109,7 +109,7 @@
       "roc_auc": 0.9147786762415057,
       "brier": 0.11321572424515888,
       "threshold": 0.5,
-      "fit_seconds": 24.519924640655518
+      "fit_seconds": 31.180361032485962
     },
     {
       "model": "Logistic Regression",
@@ -120,7 +120,7 @@
       "roc_auc": 0.8932119187914396,
       "brier": 0.12434378643562005,
       "threshold": 0.5,
-      "fit_seconds": 1.24906325340271
+      "fit_seconds": 1.4362459182739258
     },
     {
       "model": "Baseline (majority class)",
@@ -131,7 +131,7 @@
       "roc_auc": 0.5,
       "brier": 0.23375751404676628,
       "threshold": 0.5,
-      "fit_seconds": 0.5699586868286133
+      "fit_seconds": 0.6987142562866211
     }
   ],
   "baseline_metrics": {
@@ -143,7 +143,7 @@
     "roc_auc": 0.5,
     "brier": 0.23375751404676628,
     "threshold": 0.5,
-    "fit_seconds": 0.5699586868286133
+    "fit_seconds": 0.6987142562866211
   },
   "tuning": {
     "default_rf": {
@@ -152,10 +152,10 @@
       "precision": 0.8348248529787778,
       "recall": 0.7391894951324428,
       "f1": 0.7841018251681076,
-      "roc_auc": 0.9245988686247268,
+      "roc_auc": 0.9245988496035206,
       "brier": 0.10536536728716664,
       "threshold": 0.5,
-      "fit_seconds": 4.760512828826904
+      "fit_seconds": 5.2677085399627686
     },
     "tuned_rf": {
       "model": "Tuned Random Forest",
@@ -187,7 +187,7 @@
     "roc_auc": 0.8686293894608119,
     "brier": 0.14775808466287182,
     "threshold": 0.38,
-    "fit_seconds": 10.09004282951355
+    "fit_seconds": 13.540322542190552
   },
   "cost_sensitivity": [
     {
@@ -935,7 +935,8 @@
     "Historical data from 2015–2017 and two Portuguese hotels.",
     "Observational associations, not causal effects.",
     "Exact duplicate booking profiles retained and grouped across splits.",
-    "Raw dashboard scores are uncalibrated; a validation-fitted isotonic calibrator is reported in production monitoring.",
+    "Raw forest scores are ranking signals; the Risk Prediction page applies the validation-fitted isotonic calibrator and clearly labels fallback raw scores.",
+    "Calibration is fitted on historical validation data and needs recalibration review as booking behaviour drifts.",
     "No inventory, competitor pricing, weather, or contact-centre data."
   ]
 }

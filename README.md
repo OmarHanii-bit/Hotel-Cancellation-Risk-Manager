@@ -110,7 +110,10 @@ usually expects:
   students, and executives.
 - **Probability calibration layer.** Platt and isotonic calibrators are fit on
   validation data, selected by out-of-fold validation Brier, and scored once on
-  the test set: isotonic cuts ECE from `0.0403` to `0.0144`.
+  the test set: isotonic cuts ECE from `0.0403` to `0.0144`. The saved isotonic
+  calibrator is applied in **Risk Prediction** alongside the raw ranking score,
+  with a safe fallback to a clearly labelled raw score if the artifact is
+  missing or invalid.
 - **Drift monitoring and health report.** `src/monitoring.py` computes PSI for
   20 features, score drift, and temporal deltas, writes
   `models/monitoring_report.json`, and records retraining triggers. The
@@ -176,9 +179,11 @@ The dashboard has six pages:
 
 - **Overview:** cancellation rate by property, season, lead-time band, market
   segment, and headline model metrics.
-- **Risk Prediction:** a booking-time form that calls the saved pipeline, shows
-  the estimated risk at the operating threshold, and explains the individual
-  score with grouped SHAP contributions.
+- **Risk Prediction:** a booking-time form that validates inputs, calls the
+  saved pipeline, maps the raw ranking score through the validation-fitted
+  isotonic calibrator, shows the calibrated probability and raw score at the
+  saved operating threshold, and explains the individual score with grouped SHAP
+  contributions.
 - **Model Insights:** validation comparison, untouched-test metrics, targeting
   value, threshold policy, segment risk matrix, bootstrap intervals, global SHAP
   importance, tuning summary, temporal check, and calibration notes.
@@ -254,6 +259,9 @@ only while the local server and tunnel process are running. See
 - **Target:** `is_canceled` (0 = completed, 1 = canceled).
 - **SHA-256:** `7c2ae42a7353905ea136e5c2287f17c92c5435826598bfbb8491c6f0c7b1fc06`
 
+The dataset is a public secondary source released by the original researchers;
+this project did not collect new hotel reservations.
+
 The CSV is **not committed**. Download `hotel_bookings.csv` from Kaggle and place
 it at `data/hotel_bookings.csv`. The notebook also supports an environment
 variable override and a Colab upload dialog.
@@ -312,10 +320,13 @@ following fields are excluded:
 8. **Threshold:** a validation-only sweep from 0.30 to 0.70 selects the operating
    threshold that maximises F1. A separate cost-sensitive analysis shows how the
    threshold moves under different error costs.
-9. **Final evaluation:** the untouched test set is scored once, followed by a
-   2015-2016 to 2017 temporal holdout, bootstrap intervals, and a masked
-   segment matrix (segments with at least 50 test bookings; cells with fewer
-   than 10 bookings hidden).
+9. **Final evaluation:** the locked test partition is scored once for final
+   model metrics, followed by a 2015-2016 to 2017 temporal holdout, bootstrap
+   intervals, and a masked segment matrix (segments with at least 50 test
+   bookings; cells with fewer than 10 bookings hidden). Calibration comparison
+   and replay reports later score the same locked test partition descriptively;
+   none of those reports feed back into feature, model, calibration-method, or
+   threshold selection.
 10. **Explainability:** TreeSHAP global importance, lead-time/price dependence,
     and local explanations for high- and low-risk bookings.
 11. **Operational value:** cumulative gains and lift show how much cancellation
@@ -347,6 +358,7 @@ Hotel-Cancellation-Risk-Manager/
 |   `-- hotel_cancellation_analysis.ipynb
 |-- src/
 |   |-- __init__.py
+|   |-- inference.py              # booking validation, calibrated scoring, fallback
 |   |-- preprocessing.py           # shared feature engineering + pipeline
 |   |-- monitoring.py              # calibration, PSI drift, health report
 |   `-- experiment.py              # randomized replay + power analysis
@@ -368,6 +380,8 @@ Hotel-Cancellation-Risk-Manager/
 |   |-- LIVE_PILOT_PROTOCOL.md     # live experiment design, endpoints, power
 |   `-- DEPLOYMENT.md              # permanent and temporary hosting steps
 |-- data/                          # local dataset, ignored by Git
+|-- tests/
+|   `-- test_inference.py          # 18 validation + calibration unit tests
 |-- .streamlit/config.toml         # obsidian theme
 |-- .gitignore
 |-- README.md
@@ -378,10 +392,11 @@ Hotel-Cancellation-Risk-Manager/
 
 ## Setup
 
-Requires Python 3.10+ (developed on Python 3.13; public Streamlit Cloud runs
-Python 3.14). `requirements.txt` pins `scikit-learn==1.9.1` to match the pickle
-version of `models/hotel_cancellation_pipeline.joblib`; if you upgrade
-scikit-learn, reload and re-save the pipeline and re-verify predictions.
+Requires Python 3.11+ (scikit-learn 1.9.1 requires it; developed on Python 3.13,
+public Streamlit Cloud runs Python 3.14). `requirements.txt` pins
+`scikit-learn==1.9.1` to match the pickle version of
+`models/hotel_cancellation_pipeline.joblib`; if you upgrade scikit-learn, reload
+and re-save the pipeline and re-verify predictions.
 
 ```bash
 git clone https://github.com/OmarHanii-bit/Hotel-Cancellation-Risk-Manager.git
@@ -441,6 +456,20 @@ The final notebook cells write:
 
 ---
 
+## Run the tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The 18 tests in `tests/test_inference.py` exercise the shared scoring helper
+used by the dashboard: required-field, range, and numeric-type validation
+(including zero guests/nights), mapping of unknown categories to the encoder's
+infrequent bucket, isotonic and Platt calibrated scoring, raw-score risk bands,
+and safe fallback when the calibrator artifact is missing or broken.
+
+---
+
 ## Role-based use
 
 | User | Start here | Decision supported |
@@ -477,9 +506,11 @@ The dashboard's **User Guide** page expands each workflow. The full version is i
 
 - Historical, two-hotel sample (2015-2017); external validity is limited.
 - Observational associations, not causal effects.
-- Raw scores served on the Risk Prediction page are not calibrated
-  probabilities; the validation-fitted isotonic layer is reported on the
-  Production page and should be integrated before probability claims.
+- Risk Prediction shows the validation-fitted isotonic calibrated probability
+  alongside the raw ranking score; calibration was fitted on historical
+  validation data and requires recalibration review as booking behaviour drifts.
+  The saved raw-score threshold of `0.38` still drives the risk band and review
+  flag (equivalent isotonic probability `0.3965`).
 - No inventory, competitor pricing, weather, or contact-centre data.
 - The threshold is a documented operating choice, not a universal optimum.
 - Exact duplicate profiles are retained and grouped; repeated patterns can still

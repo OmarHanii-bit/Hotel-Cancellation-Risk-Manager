@@ -96,11 +96,14 @@ At the saved raw threshold `0.38`, the fitted calibrators map to `0.3918`
   and precision `0.7609` (F1 `0.7885`) versus raw `0.8027` recall, `0.7690`
   precision, and `0.7855` F1. The small difference comes from flat regions and
   boundary ties in the isotonic mapping, not from a different ranking.
-- **Current dashboard behaviour:** the Risk Prediction page still serves the raw
-  ranking score and labels it "model-estimated, uncalibrated score". The
-  Production page surfaces the calibration layer and its evidence. Wiring the
-  selected calibrator into user-facing probabilities is the next integration
-  step; do not describe the raw score as a calibrated probability meanwhile.
+- **Current dashboard behaviour:** Risk Prediction validates the booking,
+  scores it with the saved pipeline, maps the raw ranking score through the
+  saved isotonic calibrator, and displays the calibrated probability alongside
+  the raw score and the raw `0.38` threshold (equivalent isotonic `0.3965`). If
+  the calibrator is missing or invalid, it falls back to a clearly labelled raw
+  score. The Production page surfaces the calibration diagnostics and drift
+  evidence. Calibration was fitted on historical validation data, so monitor
+  the diagnostics and recalibrate as booking behaviour drifts.
 
 ---
 
