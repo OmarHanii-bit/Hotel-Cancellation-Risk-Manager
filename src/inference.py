@@ -1,14 +1,4 @@
-"""Booking-time inference helpers shared by the dashboard and tests.
-
-Keeping validation and calibrated scoring in one place means the Streamlit app
-and the committed tests exercise the same code path:
-
-* required raw booking fields are checked before inference;
-* numeric input types and documented form ranges are validated;
-* the saved pipeline scores the booking;
-* the optional validation-fitted calibrator maps the raw ranking score to a
-  calibrated probability, with a safe fallback to the labelled raw score.
-"""
+"""Booking-time input validation and calibrated scoring shared by app and tests."""
 
 from __future__ import annotations
 
@@ -20,22 +10,7 @@ import pandas as pd
 from src.monitoring import apply_calibrator
 from src.preprocessing import CATEGORICAL_FEATURES, RAW_REQUIRED_COLUMNS
 
-NUMERIC_BOOKING_FIELDS = [
-    "lead_time",
-    "stays_in_weekend_nights",
-    "stays_in_week_nights",
-    "adults",
-    "children",
-    "babies",
-    "is_repeated_guest",
-    "previous_cancellations",
-    "previous_bookings_not_canceled",
-    "adr",
-    "required_car_parking_spaces",
-    "total_of_special_requests",
-]
-
-# Ranges match the booking form widgets in app.py.
+# Bounds match the Streamlit booking form widgets in app.py.
 NUMERIC_INPUT_RANGES = {
     "lead_time": (0.0, 730.0),
     "stays_in_weekend_nights": (0.0, 20.0),
@@ -50,6 +25,7 @@ NUMERIC_INPUT_RANGES = {
     "required_car_parking_spaces": (0.0, 8.0),
     "total_of_special_requests": (0.0, 5.0),
 }
+NUMERIC_BOOKING_FIELDS = list(NUMERIC_INPUT_RANGES)
 
 FIELD_LABELS = {
     "lead_time": "Lead time",
@@ -79,18 +55,16 @@ VALID_CALIBRATION_METHODS = {"platt", "isotonic"}
 
 
 def _coerce_number(value: Any) -> float | None:
-    """Return a finite float for numeric form input, otherwise None."""
     if isinstance(value, (bool, np.bool_)):
         return None
     try:
-        number = float(value)
+        num = float(value)
     except (TypeError, ValueError):
         return None
-    return number if np.isfinite(number) else None
+    return num if np.isfinite(num) else None
 
 
 def _is_missing_scalar(value: Any) -> bool:
-    """True for None, NaN, or an empty string in a required categorical field."""
     try:
         missing = bool(pd.isna(value))
     except (TypeError, ValueError):
@@ -99,84 +73,47 @@ def _is_missing_scalar(value: Any) -> bool:
 
 
 def validate_booking_inputs(booking: dict[str, Any]) -> list[str]:
-    """Validate a raw booking record before scoring.
-
-    Returns a list of plain-language errors. An empty list means the booking
-    has every required field, numeric values are finite and within the form
-    ranges, and the stay includes at least one guest and one night. Unknown
-    categorical values are intentionally accepted: the fitted one-hot encoder
-    maps them to its infrequent bucket.
-    """
-    errors: list[str] = []
+    """Return plain-language errors for a raw booking record (empty list if valid)."""
     if not isinstance(booking, dict):
         return ["Booking input must be a dictionary of required fields."]
-
-    missing = [field for field in RAW_REQUIRED_COLUMNS if field not in booking]
+    missing = [f for f in RAW_REQUIRED_COLUMNS if f not in booking]
     if missing:
-        errors.append(f"Missing required booking field(s): {', '.join(missing)}.")
-        return errors
+        return [f"Missing required booking field(s): {', '.join(missing)}."]
 
-    for field in CATEGORICAL_FEATURES:
-        if _is_missing_scalar(booking[field]):
-            errors.append(f"{FIELD_LABELS[field]} is required.")
-
-    numeric_values: dict[str, float] = {}
-    for field in NUMERIC_BOOKING_FIELDS:
-        if field not in booking:
-            continue
-        number = _coerce_number(booking[field])
-        if number is None:
+    errors = [f"{FIELD_LABELS[f]} is required." for f in CATEGORICAL_FEATURES if _is_missing_scalar(booking[f])]
+    values: dict[str, float] = {}
+    for field, (low, high) in NUMERIC_INPUT_RANGES.items():
+        num = _coerce_number(booking[field])
+        if num is None:
             errors.append(f"{FIELD_LABELS[field]} must be a valid number.")
             continue
-        numeric_values[field] = number
-        low, high = NUMERIC_INPUT_RANGES[field]
-        if field == "lead_time" and not (low <= number <= high):
-            errors.append(
-                f"Lead time must be between {low:.0f} and {high:.0f} days."
-            )
-        elif field == "adr" and not (low <= number <= high):
-            errors.append(
-                f"Average daily rate must be between €{low:,.0f} and €{high:,.0f}."
-            )
-        elif field in {"previous_cancellations", "previous_bookings_not_canceled"}:
-            if number < 0:
+        values[field] = num
+        if field in {"previous_cancellations", "previous_bookings_not_canceled"}:
+            if num < 0:
                 errors.append("Previous booking counts cannot be negative.")
-            elif number > high:
-                errors.append(
-                    f"{FIELD_LABELS[field]} must be {high:.0f} or fewer."
-                )
-        elif not (low <= number <= high):
-            errors.append(
-                f"{FIELD_LABELS[field]} must be between {low:.0f} and {high:.0f}."
-            )
+            elif num > high:
+                errors.append(f"{FIELD_LABELS[field]} must be {high:.0f} or fewer.")
+        elif not (low <= num <= high):
+            if field == "lead_time":
+                errors.append(f"Lead time must be between {low:.0f} and {high:.0f} days.")
+            elif field == "adr":
+                errors.append(f"Average daily rate must be between €{low:,.0f} and €{high:,.0f}.")
+            else:
+                errors.append(f"{FIELD_LABELS[field]} must be between {low:.0f} and {high:.0f}.")
 
-    guests = sum(
-        numeric_values.get(field, 0.0) for field in ("adults", "children", "babies")
-    )
-    nights = sum(
-        numeric_values.get(field, 0.0)
-        for field in ("stays_in_weekend_nights", "stays_in_week_nights")
-    )
-    if guests <= 0:
+    if sum(values.get(f, 0.0) for f in ("adults", "children", "babies")) <= 0:
         errors.append("At least one guest is required.")
-    if nights <= 0:
+    if sum(values.get(f, 0.0) for f in ("stays_in_weekend_nights", "stays_in_week_nights")) <= 0:
         errors.append("The stay must include at least one night.")
-
     return errors
 
 
 def risk_band(raw_probability: float, threshold: float = 0.38) -> dict[str, Any]:
-    """Return the display risk band derived from the raw score and saved threshold.
-
-    Bands intentionally follow the raw ranking score (not the calibrated
-    probability) so they stay aligned with the saved ``0.38`` operating
-    threshold and its mapped calibrated boundary.
-    """
-    raw = float(raw_probability)
-    threshold = float(threshold)
-    if raw < threshold * 0.55:
+    """Map raw ranking score and saved threshold to a display risk band."""
+    raw, thr = float(raw_probability), float(threshold)
+    if raw < thr * 0.55:
         return {"key": "low", "label": "Low risk", "color": "#2A9D8F"}
-    if raw < threshold:
+    if raw < thr:
         return {"key": "medium", "label": "Medium risk", "color": "#C9A86A"}
     return {"key": "high", "label": "High risk", "color": "#E76F51"}
 
@@ -187,62 +124,39 @@ def score_booking(
     threshold: float = 0.38,
     calibrator: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Score one validated booking with the saved pipeline and calibrator.
-
-    The saved operating threshold applies to the raw ranking score. When a
-    valid calibration artifact is supplied, the calibrated probability is
-    returned as ``display_probability`` alongside the raw ranking score. A
-    missing, malformed, or failing calibrator safely falls back to the raw
-    score with ``is_calibrated`` set to False.
-    """
+    """Validate and score one booking, applying calibration with safe raw fallback."""
     errors = validate_booking_inputs(booking)
     if errors:
         raise ValueError(" ".join(errors))
 
-    booking_frame = pd.DataFrame([booking])
-    raw_probability = float(model.predict_proba(booking_frame)[:, 1][0])
-    if not np.isfinite(raw_probability):
+    raw = float(model.predict_proba(pd.DataFrame([booking]))[:, 1][0])
+    if not np.isfinite(raw):
         raise ValueError("The model returned a non-finite cancellation score.")
 
-    calibrated_probability: float | None = None
-    calibrator_method: str | None = None
-    calibrated_threshold: float | None = None
+    cal_prob = cal_method = cal_thr = None
     if isinstance(calibrator, dict):
         method = str(calibrator.get("selected_method", "")).lower()
         if method in VALID_CALIBRATION_METHODS:
             try:
-                value = apply_calibrator(
-                    calibrator, np.array([raw_probability], dtype=float), method
-                )[0]
-                value = float(value)
-                if np.isfinite(value) and 0.0 <= value <= 1.0:
-                    calibrated_probability = value
-                    calibrator_method = method
-                    mapped = (
-                        calibrator.get("calibrated_probability_at_raw_threshold") or {}
-                    ).get(method)
-                    if mapped is not None:
-                        mapped_float = float(mapped)
-                        if np.isfinite(mapped_float):
-                            calibrated_threshold = mapped_float
+                val = float(apply_calibrator(calibrator, np.array([raw], dtype=float), method)[0])
+                if np.isfinite(val) and 0.0 <= val <= 1.0:
+                    cal_prob, cal_method = val, method
+                    mapped = (calibrator.get("calibrated_probability_at_raw_threshold") or {}).get(method)
+                    if mapped is not None and np.isfinite(float(mapped)):
+                        cal_thr = float(mapped)
             except Exception:
-                calibrated_probability = None
-                calibrator_method = None
-                calibrated_threshold = None
+                cal_prob = cal_method = cal_thr = None
 
-    is_calibrated = calibrated_probability is not None
-    predicted_cancel = bool(raw_probability >= float(threshold))
-    band = risk_band(raw_probability, float(threshold))
+    thr = float(threshold)
+    is_cal = cal_prob is not None
     return {
-        "raw_probability": raw_probability,
-        "calibrated_probability": calibrated_probability,
-        "display_probability": (
-            calibrated_probability if is_calibrated else raw_probability
-        ),
-        "is_calibrated": is_calibrated,
-        "calibrator_method": calibrator_method,
-        "calibrated_threshold": calibrated_threshold,
-        "threshold": float(threshold),
-        "predicted_cancel": predicted_cancel,
-        "risk_band": band,
+        "raw_probability": raw,
+        "calibrated_probability": cal_prob,
+        "display_probability": cal_prob if is_cal else raw,
+        "is_calibrated": is_cal,
+        "calibrator_method": cal_method,
+        "calibrated_threshold": cal_thr,
+        "threshold": thr,
+        "predicted_cancel": bool(raw >= thr),
+        "risk_band": risk_band(raw, thr),
     }
