@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import sys
@@ -15,7 +16,8 @@ try:
     import joblib
     import numpy as np
     import pandas as pd
-    import shap
+    if importlib.util.find_spec("shap") is None:
+        raise ModuleNotFoundError("No module named 'shap'", name="shap")
 except ModuleNotFoundError as exc:
     st.set_page_config(page_title="Meridian | Setup required", page_icon="◈", layout="wide", initial_sidebar_state="collapsed")
     st.error(f"This Python environment is missing `{exc.name}`. Start Streamlit with the project virtual environment.")
@@ -107,16 +109,24 @@ st.markdown(CSS, unsafe_allow_html=True)
 # Artifact loading & UI helpers
 # ---------------------------------------------------------------------------
 @st.cache_resource(show_spinner=False)
-def load_artifacts():
-    if not MODEL_PATH.exists() or not METADATA_PATH.exists():
-        return None, None
-    return joblib.load(MODEL_PATH), json.loads(METADATA_PATH.read_text(encoding="utf-8"))
+def load_metadata():
+    if not METADATA_PATH.exists():
+        return None
+    return json.loads(METADATA_PATH.read_text(encoding="utf-8"))
+
+
+@st.cache_resource(show_spinner=False)
+def load_model():
+    return joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
 
 
 @st.cache_resource(show_spinner=False)
 def load_explainer():
-    loaded_model, _ = load_artifacts()
-    return shap.TreeExplainer(loaded_model.named_steps["model"]) if loaded_model else None
+    model = load_model()
+    if model is None:
+        return None
+    import shap
+    return shap.TreeExplainer(model.named_steps["model"])
 
 
 @st.cache_resource(show_spinner=False)
@@ -230,8 +240,8 @@ def setup_screen() -> None:
 # ---------------------------------------------------------------------------
 # Load shared artifacts
 # ---------------------------------------------------------------------------
-model, metadata = load_artifacts()
-if model is None:
+metadata = load_metadata()
+if metadata is None or not MODEL_PATH.exists():
     setup_screen()
 
 dashboard = metadata.get("dashboard", {})
@@ -486,6 +496,7 @@ def render_prediction() -> None:
             st.error(msg)
     else:
         try:
+            model = load_model()
             score = score_booking(model, booking, threshold=threshold, calibrator=calibrator)
         except Exception:
             score = None

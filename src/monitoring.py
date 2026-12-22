@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -72,14 +73,16 @@ def _style_dark_axes(fig, axes) -> None:
 def load_modeling_data(data_path: str | Path) -> dict:
     """Rebuild the deterministic grouped 60/20/20 split used by the notebook."""
     raw_df = pd.read_csv(data_path)
-    clean_df, cleaning_report = clean_bookings(raw_df)
-    model_df = clean_df.drop(columns=DROP_FROM_MODEL, errors="ignore").copy()
-    X, y = model_df.drop(columns=[TARGET]), model_df[TARGET]
-    groups = make_group_key(model_df)
-    folds = list(StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE).split(X, y, groups=groups))
+    clean_df, _ = clean_bookings(raw_df)
+    rows_raw = len(raw_df)
+    del raw_df
+    X = clean_df.drop(columns=[TARGET, *DROP_FROM_MODEL], errors="ignore").copy()
+    y = clean_df[TARGET]
+    folds = list(StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE).split(
+        X, y, groups=make_group_key(X)
+    ))
     return {
-        "raw_df": raw_df, "clean_df": clean_df, "cleaning_report": cleaning_report,
-        "model_df": model_df, "X": X, "y": y, "groups": groups, "folds": folds,
+        "rows_raw": rows_raw, "clean_df": clean_df, "X": X, "y": y,
         "train_idx": np.sort(np.concatenate([folds[i][1] for i in range(3)])),
         "val_idx": np.sort(folds[3][1]),
         "test_idx": np.sort(folds[4][1]),
@@ -139,15 +142,18 @@ def reliability_curve(y_true: np.ndarray, probabilities: np.ndarray, n_bins: int
     return _bin_stats(y_true, probabilities, n_bins)
 
 
-def expected_calibration_error(y_true: np.ndarray, probabilities: np.ndarray, n_bins: int = 10) -> float:
-    """Equal-width expected calibration error over [0, 1]."""
-    total = len(probabilities)
+def _ece_from_bins(rows: list[dict], total: int) -> float:
     if total == 0:
         return float("nan")
     return float(sum(
         (r["count"] / total) * abs(r["observed_rate"] - r["mean_predicted"])
-        for r in _bin_stats(y_true, probabilities, n_bins) if r["count"]
+        for r in rows if r["count"]
     ))
+
+
+def expected_calibration_error(y_true: np.ndarray, probabilities: np.ndarray, n_bins: int = 10) -> float:
+    """Equal-width expected calibration error over [0, 1]."""
+    return _ece_from_bins(_bin_stats(y_true, probabilities, n_bins), len(probabilities))
 
 
 def calibration_diagnostics(y_true: np.ndarray, probabilities: np.ndarray, threshold: float, method: str) -> dict:
@@ -155,13 +161,14 @@ def calibration_diagnostics(y_true: np.ndarray, probabilities: np.ndarray, thres
     y_arr = np.asarray(y_true, dtype=int)
     p_arr = np.asarray(probabilities, dtype=float)
     preds = (p_arr >= threshold).astype(int)
+    reliability = reliability_curve(y_arr, p_arr)
     slope_model = LogisticRegression(C=1e6, solver="lbfgs", max_iter=1000).fit(_logit1d(p_arr), y_arr)
     return {
         "method": method,
         "operating_threshold": float(threshold),
         "brier": float(brier_score_loss(y_arr, p_arr)),
         "log_loss": float(log_loss(y_arr, np.clip(p_arr, 1e-6, 1 - 1e-6))),
-        "ece": expected_calibration_error(y_arr, p_arr),
+        "ece": _ece_from_bins(reliability, len(y_arr)),
         "roc_auc": float(roc_auc_score(y_arr, p_arr)),
         "accuracy": float(accuracy_score(y_arr, preds)),
         "precision": float(precision_score(y_arr, preds, zero_division=0)),
@@ -171,7 +178,7 @@ def calibration_diagnostics(y_true: np.ndarray, probabilities: np.ndarray, thres
         "observed_rate": float(y_arr.mean()),
         "calibration_slope": float(slope_model.coef_[0, 0]),
         "calibration_intercept": float(slope_model.intercept_[0]),
-        "reliability": reliability_curve(y_arr, p_arr),
+        "reliability": reliability,
     }
 
 
@@ -250,14 +257,16 @@ def covariate_drift(clean_df: pd.DataFrame, reference_mask: np.ndarray, current_
     return sorted(rows, key=lambda row: row["psi"], reverse=True)
 
 
-def _temporal_holdout_metrics(pipeline, clean_df: pd.DataFrame, threshold: float) -> tuple[dict, np.ndarray, np.ndarray]:
-    train = clean_df[clean_df["arrival_date_year"] <= 2016]
-    test = clean_df[clean_df["arrival_date_year"] == 2017]
-    drop_cols = [TARGET] + DROP_FROM_MODEL
-    y_train, y_test = train[TARGET].to_numpy(dtype=int), test[TARGET].to_numpy(dtype=int)
-    temp_pipe = build_model_pipeline(clone(pipeline.named_steps["model"]))
-    temp_pipe.fit(train.drop(columns=drop_cols, errors="ignore"), y_train)
-    probs = temp_pipe.predict_proba(test.drop(columns=drop_cols, errors="ignore"))[:, 1]
+def _temporal_holdout_metrics(estimator, clean_df: pd.DataFrame, threshold: float) -> tuple[dict, np.ndarray, np.ndarray]:
+    train_mask = (clean_df["arrival_date_year"] <= 2016).to_numpy()
+    test_mask = (clean_df["arrival_date_year"] == 2017).to_numpy()
+    feature_cols = [c for c in clean_df.columns if c not in {TARGET, *DROP_FROM_MODEL}]
+    y_train = clean_df.loc[train_mask, TARGET].to_numpy(dtype=int)
+    y_test = clean_df.loc[test_mask, TARGET].to_numpy(dtype=int)
+    temp_pipe = build_model_pipeline(estimator)
+    temp_pipe.fit(clean_df.loc[train_mask, feature_cols], y_train)
+    probs = temp_pipe.predict_proba(clean_df.loc[test_mask, feature_cols])[:, 1]
+    del temp_pipe
     preds = (probs >= threshold).astype(int)
     metrics = {
         "model": "Temporal holdout (2017)",
@@ -371,11 +380,6 @@ def run_monitoring(
     cur_mask = (clean_df["arrival_date_year"] == 2017).to_numpy()
     drift_rows = covariate_drift(clean_df, ref_mask, cur_mask)
 
-    temporal_metrics, temporal_y, temporal_probs = _temporal_holdout_metrics(pipeline, clean_df, threshold)
-    rep_temp_auc = float(metadata.get("temporal_metrics", {}).get("roc_auc", np.nan))
-    if np.isfinite(rep_temp_auc) and abs(temporal_metrics["roc_auc"] - rep_temp_auc) > 1e-4:
-        raise RuntimeError(f"Reproduced temporal ROC-AUC {temporal_metrics['roc_auc']:.6f} differs from metadata {rep_temp_auc:.6f}.")
-
     cur_probs = pipeline.predict_proba(X.iloc[np.flatnonzero(cur_mask)])[:, 1]
     score_psi = psi_numeric(val_probs, cur_probs)
     ref_rate, cur_rate = float(clean_df.loc[ref_mask, TARGET].mean()), float(clean_df.loc[cur_mask, TARGET].mean())
@@ -389,6 +393,16 @@ def run_monitoring(
         "reference_cancel_rate": ref_rate, "current_cancel_rate": cur_rate,
         "raw_rate_change_pp": float((cur_rate - ref_rate) * 100),
     }
+
+    rows_raw = data["rows_raw"]
+    split_rows = {k: len(data[f"{k}_idx"]) for k in ("train", "val", "test")}
+    temporal_estimator = clone(pipeline.named_steps["model"])
+    del pipeline, data, X, y
+    gc.collect()
+    temporal_metrics, temporal_y, temporal_probs = _temporal_holdout_metrics(temporal_estimator, clean_df, threshold)
+    rep_temp_auc = float(metadata.get("temporal_metrics", {}).get("roc_auc", np.nan))
+    if np.isfinite(rep_temp_auc) and abs(temporal_metrics["roc_auc"] - rep_temp_auc) > 1e-4:
+        raise RuntimeError(f"Reproduced temporal ROC-AUC {temporal_metrics['roc_auc']:.6f} differs from metadata {rep_temp_auc:.6f}.")
 
     ftm = metadata["final_test_metrics"]
     temporal_vs_test = {
@@ -419,7 +433,7 @@ def run_monitoring(
     elif auc_drop >= TEMPORAL_AUC_DROP_WATCH:
         findings.append({"level": "watch", "area": "temporal_performance",
                          "message": f"2017 ROC-AUC is {auc_drop:.4f} below the random test estimate."})
-    if cal_gap >= CALIBRATION_GAP_ALERT or cal_gap >= CALIBRATION_GAP_WATCH:
+    if cal_gap >= CALIBRATION_GAP_WATCH:
         findings.append({"level": "alert" if cal_gap >= CALIBRATION_GAP_ALERT else "watch", "area": "calibration",
                          "message": f"Mean predicted risk and observed rate differ by {cal_gap:.3f}."})
     if score_drift["status"] in {"alert", "watch"}:
@@ -438,9 +452,9 @@ def run_monitoring(
             "temporal_auc_drop_watch": TEMPORAL_AUC_DROP_WATCH, "temporal_auc_drop_alert": TEMPORAL_AUC_DROP_ALERT,
         },
         "data": {
-            "rows_raw": len(data["raw_df"]), "rows_clean": len(clean_df),
-            "rows_train": len(data["train_idx"]), "rows_validation": len(data["val_idx"]),
-            "rows_test": len(data["test_idx"]), "rows_2017": int(cur_mask.sum()),
+            "rows_raw": rows_raw, "rows_clean": len(clean_df),
+            "rows_train": split_rows["train"], "rows_validation": split_rows["val"],
+            "rows_test": split_rows["test"], "rows_2017": int(cur_mask.sum()),
             "test_roc_auc_reproduced": test_auc, "test_roc_auc_metadata": reported_auc,
             "threshold": threshold,
         },

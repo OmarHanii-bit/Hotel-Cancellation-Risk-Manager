@@ -179,7 +179,12 @@ def clean_bookings(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 def make_group_key(df: pd.DataFrame) -> pd.Series:
     """Group identical raw booking profiles so splits never leak exact duplicates."""
     cols = [c for c in RAW_REQUIRED_COLUMNS if c in df.columns]
-    return df[cols].fillna("NA").astype(str).agg("||".join, axis=1)
+    raw = df[cols]
+    frame = raw.astype(str).where(raw.notna(), "NA")
+    keys = frame.iloc[:, 0]
+    for col in frame.columns[1:]:
+        keys = keys + "||" + frame[col]
+    return keys
 
 
 def encoded_feature_source(name: str) -> str:

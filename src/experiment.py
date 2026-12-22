@@ -160,16 +160,20 @@ def run_experiment(
     assets_dir.mkdir(parents=True, exist_ok=True)
 
     metadata = json.loads((models_dir / "model_metadata.json").read_text(encoding="utf-8"))
+    data = load_modeling_data(data_path)
+    test_idx = data["test_idx"]
+    y_test = data["y"].iloc[test_idx].to_numpy(dtype=int)
+    X_test = data["X"].iloc[test_idx].copy()
+    del data
     pipeline = joblib.load(models_dir / "hotel_cancellation_pipeline.joblib")
     pipeline.set_params(model__n_jobs=-1)
-    data = load_modeling_data(data_path)
-    y_test = data["y"].iloc[data["test_idx"]].to_numpy(dtype=int)
-    probs = pipeline.predict_proba(data["X"].iloc[data["test_idx"]])[:, 1]
+    probs = pipeline.predict_proba(X_test)[:, 1]
 
     test_auc = float(roc_auc_score(y_test, probs))
     reported_auc = float(metadata.get("final_test_metrics", {}).get("roc_auc", test_auc))
     if abs(test_auc - reported_auc) > 1e-6:
         raise RuntimeError(f"Test ROC-AUC {test_auc:.6f} differs from metadata {reported_auc:.6f}.")
+    del pipeline, X_test
 
     rows, primary = randomized_replay(y_test, probs)
     public_rows = [{k: v for k, v in r.items() if k != "random_draws"} for r in rows]
