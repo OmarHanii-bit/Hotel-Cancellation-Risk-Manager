@@ -419,18 +419,19 @@ Download `hotel_bookings.csv` from Kaggle and save it as
 ### Repository footprint
 
 The dataset (17.3 MB), `.venv`, and caches are excluded from Git. Tracked
-files total about 19 MB and the GitHub repository reported about 18.6 MB
-before the final commit, well under the 50 MB constraint. If a local
-environment is large, keep it outside the project and set the launcher path or
-activate it manually. The 725 MB folder-size issue was caused almost entirely by
-a 667 MB `.venv` inside the project.
+files total about 23 MB, well under the 50 MB constraint. Keep the virtual
+environment outside the project (the external environment at
+`%USERPROFILE%\.venvs\hotel-cancellation-risk-manager` is used by
+`run_app.bat` and the `hotel-venv` Jupyter kernel). The full Git history,
+including earlier model versions, is kept outside the working folder via the
+`.git` pointer file so the local project folder stays about 40 MB.
 
 ---
 
 ## Run the notebook
 
 Open `notebooks/hotel_cancellation_analysis.ipynb` in VS Code or Jupyter, select
-the `.venv` kernel, and run all cells. The notebook discovers the repository root
+the `hotel-venv` kernel (external project environment), and run all cells. The notebook discovers the repository root
 from the working directory, so no machine-specific path is required.
 
 From a terminal:
