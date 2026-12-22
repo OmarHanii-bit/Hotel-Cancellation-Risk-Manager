@@ -1,7 +1,7 @@
 {
   "project": "Hotel Cancellation Risk Manager",
   "repository": "https://github.com/OmarHanii-bit/Hotel-Cancellation-Risk-Manager",
-  "trained_at_utc": "2026-12-22T17:04:24.942826+00:00",
+  "trained_at_utc": "2026-12-22T18:14:17.384293+00:00",
   "dataset": {
     "name": "Hotel Booking Demand",
     "source": "https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand",
@@ -84,7 +84,7 @@
       "max_depth": 30
     },
     "cv_roc_auc": 0.9222930577424182,
-    "training_seconds": 982.4402585029602,
+    "training_seconds": 757.6924121379852,
     "threshold": 0.38,
     "probability_note": "Raw random-forest scores are ranking scores, not calibrated probabilities. A validation-fitted isotonic calibrator (Platt is fitted as an alternative) is saved in models/risk_calibrator.joblib and applied on the Risk Prediction page alongside the raw score; the saved 0.38 threshold continues to drive the review flag and risk bands. Calibration and drift diagnostics are reported in models/monitoring_report.json."
   },
@@ -95,10 +95,10 @@
       "precision": 0.8348248529787778,
       "recall": 0.7391894951324428,
       "f1": 0.7841018251681076,
-      "roc_auc": 0.9245988534077617,
+      "roc_auc": 0.9245988534077618,
       "brier": 0.10536536728716664,
       "threshold": 0.5,
-      "fit_seconds": 35.92074799537659
+      "fit_seconds": 36.33899402618408
     },
     {
       "model": "Gradient Boosting",
@@ -109,7 +109,7 @@
       "roc_auc": 0.9147786762415057,
       "brier": 0.11321572424515888,
       "threshold": 0.5,
-      "fit_seconds": 107.22664642333984
+      "fit_seconds": 99.74354147911072
     },
     {
       "model": "Logistic Regression",
@@ -120,7 +120,7 @@
       "roc_auc": 0.8932119187914396,
       "brier": 0.12434378643562005,
       "threshold": 0.5,
-      "fit_seconds": 6.516064405441284
+      "fit_seconds": 6.707212209701538
     },
     {
       "model": "Baseline (majority class)",
@@ -131,7 +131,7 @@
       "roc_auc": 0.5,
       "brier": 0.23375751404676628,
       "threshold": 0.5,
-      "fit_seconds": 3.8606984615325928
+      "fit_seconds": 3.7887372970581055
     }
   ],
   "baseline_metrics": {
@@ -143,7 +143,7 @@
     "roc_auc": 0.5,
     "brier": 0.23375751404676628,
     "threshold": 0.5,
-    "fit_seconds": 3.8606984615325928
+    "fit_seconds": 3.7887372970581055
   },
   "tuning": {
     "default_rf": {
@@ -152,10 +152,10 @@
       "precision": 0.8348248529787778,
       "recall": 0.7391894951324428,
       "f1": 0.7841018251681076,
-      "roc_auc": 0.9245988534077617,
+      "roc_auc": 0.9245988534077618,
       "brier": 0.10536536728716664,
       "threshold": 0.5,
-      "fit_seconds": 35.92074799537659
+      "fit_seconds": 36.33899402618408
     },
     "tuned_rf": {
       "model": "Tuned Random Forest",
@@ -164,7 +164,7 @@
       "recall": 0.8178628028073353,
       "f1": 0.8001550473448142,
       "roc_auc": 0.9277221963753616,
-      "brier": 0.10585130576934888,
+      "brier": 0.10585130576934891,
       "threshold": 0.38
     }
   },
@@ -187,7 +187,7 @@
     "roc_auc": 0.8686293894608119,
     "brier": 0.14775808466287182,
     "threshold": 0.38,
-    "fit_seconds": 55.35032939910889
+    "fit_seconds": 57.310104846954346
   },
   "cost_sensitivity": [
     {
